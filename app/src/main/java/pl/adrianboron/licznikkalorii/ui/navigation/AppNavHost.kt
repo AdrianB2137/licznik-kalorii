@@ -9,6 +9,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
+import pl.adrianboron.licznikkalorii.ui.addproduct.NewProductForm
 import pl.adrianboron.licznikkalorii.ui.diary.AddedEntry
 import pl.adrianboron.licznikkalorii.ui.screens.AddProductScreen
 import pl.adrianboron.licznikkalorii.ui.screens.DiaryScreen
@@ -48,7 +49,17 @@ fun AppNavHost(navController: NavHostController, modifier: Modifier = Modifier) 
         composable<Route.AddProduct> { entry ->
             val route = entry.toRoute<Route.AddProduct>()
             val pickIngredient = route.pickIngredient
+            // Kod, którego skaner nie znalazł; ekran otwiera z nim formularz nowego produktu.
+            val scannedBarcode by entry.savedStateHandle.getStateFlow(NEW_PRODUCT_BARCODE, "").collectAsState()
             AddProductScreen(
+                newProductPrefill = scannedBarcode.takeIf { it.isNotEmpty() }?.let { barcode ->
+                    NewProductForm(
+                        barcode = barcode,
+                        name = entry.savedStateHandle.get<String>(NEW_PRODUCT_NAME).orEmpty(),
+                        brand = entry.savedStateHandle.get<String>(NEW_PRODUCT_BRAND).orEmpty(),
+                    )
+                },
+                onPrefillShown = { entry.savedStateHandle[NEW_PRODUCT_BARCODE] = "" },
                 pickIngredient = pickIngredient,
                 onBack = { navController.popBackStack() },
                 onScanClick = { navController.navigate(Route.Scanner(route.epochDay)) },
@@ -67,6 +78,14 @@ fun AppNavHost(navController: NavHostController, modifier: Modifier = Modifier) 
             val epochDay = entry.toRoute<Route.Scanner>().epochDay
             ScannerScreen(
                 onBack = { navController.popBackStack() },
+                onAddManually = { product ->
+                    navController.previousBackStackEntry?.savedStateHandle?.apply {
+                        set(NEW_PRODUCT_NAME, product.name)
+                        set(NEW_PRODUCT_BRAND, product.brand)
+                        set(NEW_PRODUCT_BARCODE, product.barcode)
+                    }
+                    navController.popBackStack()
+                },
                 onProductFound = { productId ->
                     navController.navigate(Route.ProductDetails(productId, epochDay)) {
                         // Po odczytaniu kodu wstecz wraca do listy produktów, a nie do skanera.
@@ -109,3 +128,6 @@ fun AppNavHost(navController: NavHostController, modifier: Modifier = Modifier) 
 
 private const val ADDED_ENTRY_ID = "added_entry_id"
 private const val ADDED_ENTRY_NAME = "added_entry_name"
+private const val NEW_PRODUCT_BARCODE = "new_product_barcode"
+private const val NEW_PRODUCT_NAME = "new_product_name"
+private const val NEW_PRODUCT_BRAND = "new_product_brand"

@@ -4,6 +4,10 @@
     <!-- Pobieranie produktów z Open Food Facts. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- Skaner kodów kreskowych. Aparat nie jest wymagany: kod można wpisać ręcznie. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
+
     <application
         android:name=".LicznikKaloriiApplication"
         android:allowBackup="true"
