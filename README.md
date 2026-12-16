@@ -89,7 +89,7 @@ Dane profilu (waga, wzrost, wiek, płeć, aktywność, cel kcal) są w DataStore
 - [x] Temat projektu
 - [x] Wireframe'y ekranów
 - [x] Szkielet projektu (Compose, nawigacja, Navigation bar)
-- [ ] Baza Room i repozytoria
+- [x] Baza Room i repozytoria
 - [ ] Ekran dziennika
 - [ ] Wyszukiwanie i szczegóły produktu
 - [ ] Skaner kodów (CameraX + ML Kit) i pobieranie z Open Food Facts
