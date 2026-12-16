@@ -10,10 +10,31 @@ Projekt zaliczeniowy z przedmiotu **Aplikacje mobilne**.
 
 - **Dziennik dnia**: zjedzone kalorie na tle dziennego celu oraz białko, tłuszcze i węglowodany, z podziałem na posiłki (śniadanie, obiad, kolacja, przekąski). Wpisy można poprawiać, a całą porę posiłku skopiować z poprzedniego dnia.
 - **Skanowanie kodów kreskowych**: aparat odczytuje kod EAN produktu, a aplikacja pobiera jego wartości odżywcze z bazy Open Food Facts.
-- **Wyszukiwanie produktów** po nazwie, z listą ostatnio dodawanych i ulubionych. Gdy produktu nie ma w telefonie, można go znaleźć po nazwie w Open Food Facts.
+- **Wyszukiwanie produktów** po nazwie, z listą ostatnio dodawanych i ulubionych. Gdy produktu nie ma w telefonie, można go znaleźć po nazwie w Open Food Facts. Często jedzone produkty dodaje się jednym przyciskiem „+”.
 - **Własne posiłki**: łączenie kilku produktów (z gramaturą) w jeden posiłek, z automatycznie liczoną sumą kalorii i makroskładników.
 - **Statystyki**: wykres kalorii z ostatnich 7 lub 30 dni z linią celu, średnia dzienna kcal i makroskładników oraz liczba dni w normie.
 - **Profil i cel**: waga, wzrost, wiek, płeć i poziom aktywności, z których wyliczany jest dzienny cel kalorii (można go zmienić ręcznie).
+- **Ciemny motyw i dostępność**: aplikacja bierze motyw z telefonu, a przyciski mają opisy dla TalkBack.
+
+| Dziennik | Dodaj produkt | Szczegóły produktu | Skaner |
+|:---:|:---:|:---:|:---:|
+| ![Dziennik](docs/screenshots/01-dziennik.png) | ![Dodaj produkt](docs/screenshots/02-dodaj.png) | ![Szczegóły produktu](docs/screenshots/03-szczegoly.png) | ![Skaner](docs/screenshots/04-skaner.png) |
+| **Moje posiłki** | **Edycja posiłku** | **Statystyki** | **Profil** |
+| ![Moje posiłki](docs/screenshots/05-posilki.png) | ![Edycja posiłku](docs/screenshots/06-nowyposilek.png) | ![Statystyki](docs/screenshots/07-statystyki.png) | ![Profil](docs/screenshots/08-profil.png) |
+
+## Instalacja
+
+### Z pliku APK (bez Android Studio)
+
+1. Na telefonie z Androidem 8.0 lub nowszym otwórz [najnowsze wydanie](https://github.com/AdrianB2137/licznik-kalorii/releases/latest) i pobierz plik `licznik-kalorii-X.Y.Z.apk`.
+2. Otwórz pobrany plik. Android zapyta o zgodę na instalację aplikacji z tego źródła (przeglądarki lub menedżera plików): zezwól i wróć do instalacji.
+3. Po instalacji uruchom **Licznik kalorii**. Przy pierwszym skanowaniu aplikacja poprosi o dostęp do aparatu.
+
+Do pobierania produktów z Open Food Facts potrzebny jest internet; reszta aplikacji działa offline.
+
+### Z kodu źródłowego (Android Studio)
+
+Zobacz [Uruchomienie z kodu](#uruchomienie-z-kodu).
 
 ## Ekrany
 
@@ -99,12 +120,23 @@ Dane profilu (waga, wzrost, wiek, płeć, aktywność, cel kcal) są w DataStore
 - [x] Skaner kodów (CameraX + ML Kit) i pobieranie z Open Food Facts
 - [x] Własne posiłki
 - [x] Profil i wyliczanie dziennego celu
+- [x] Edycja wpisów, posiłki na ekranie Dodaj produkt, szybkie „+” i kopiowanie posiłku z poprzedniego dnia
+- [x] Statystyki
+- [x] Wyszukiwanie w Open Food Facts po nazwie
+- [x] Ciemny motyw i dostępność, własna ikona
+- [x] Automatyczne testy (GitHub Actions) i APK w GitHub Releases
 
-## Uruchomienie
+## Uruchomienie z kodu
 
-1. Sklonuj repozytorium.
-2. Otwórz folder w Android Studio.
-3. Uruchom aplikację na emulatorze lub telefonie z Androidem (do skanowania kodów potrzebny jest prawdziwy aparat).
+1. Sklonuj repozytorium: `git clone https://github.com/AdrianB2137/licznik-kalorii.git`.
+2. Otwórz folder w Android Studio i poczekaj na synchronizację Gradle.
+3. Uruchom konfigurację **app** na emulatorze lub telefonie z Androidem (do skanowania kodów potrzebny jest prawdziwy aparat).
+
+Testy:
+- `./gradlew testDebugUnitTest`: testy jednostkowe;
+- `./gradlew connectedDebugAndroidTest`: testy bazy i interfejsu na emulatorze lub telefonie.
+
+Oba rodzaje testów uruchamiają się też automatycznie przy każdym PR.
 
 ### Wydanie wersji
 
