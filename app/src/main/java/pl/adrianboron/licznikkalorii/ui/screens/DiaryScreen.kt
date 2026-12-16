@@ -60,7 +60,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -181,6 +183,8 @@ internal fun DiaryContent(
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = onAddClick,
+                // Tekst FAB-a nie trafia do drzewa dostępności, więc TalkBack dostaje opis wprost.
+                modifier = Modifier.semantics { contentDescription = "Dodaj produkt" },
                 icon = { Icon(Icons.Filled.Add, contentDescription = null) },
                 text = { Text("Dodaj") },
             )
@@ -398,6 +402,10 @@ private fun DiaryEntryRow(entry: DiaryEntry, onClick: () -> Unit, onDelete: () -
     ) {
         ListItem(
             onClick = onClick,
+            // Przesunięcia palcem nie da się zrobić z TalkBackiem, więc „Usuń” jest też akcją dostępności.
+            modifier = Modifier.semantics {
+                customActions = listOf(CustomAccessibilityAction("Usuń") { onDelete(); true })
+            },
             supportingContent = { Text(DiaryFormat.grams(entry.grams)) },
             trailingContent = {
                 Text(DiaryFormat.kcal(entry.nutrition.kcal), style = MaterialTheme.typography.labelLarge)
@@ -426,7 +434,10 @@ private fun DiaryDatePicker(selected: LocalDate, onConfirm: (LocalDate) -> Unit,
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Anuluj") } },
     ) {
-        DatePicker(state = pickerState)
+        DatePicker(
+            state = pickerState,
+            title = { Text("Wybierz dzień", modifier = Modifier.padding(start = 24.dp, end = 12.dp, top = 16.dp)) },
+        )
     }
 }
 
