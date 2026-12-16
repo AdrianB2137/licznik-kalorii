@@ -1,7 +1,5 @@
 package pl.adrianboron.licznikkalorii
 
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import okhttp3.mockwebserver.MockResponse
@@ -13,7 +11,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import pl.adrianboron.licznikkalorii.data.local.dao.ProductDao
 import pl.adrianboron.licznikkalorii.data.local.entity.Product
 import pl.adrianboron.licznikkalorii.data.remote.OffMapping
 import pl.adrianboron.licznikkalorii.data.remote.OffProduct
@@ -176,30 +173,5 @@ class OpenFoodFactsTest {
     fun `invalid code is rejected without request`() = runTest {
         assertEquals(BarcodeResult.InvalidBarcode, repository.lookup("abc"))
         assertEquals(0, server.requestCount)
-    }
-}
-
-/** Prosta baza produktów w pamięci, tylko z tym, czego używa wyszukiwanie po kodzie. */
-private class FakeProductDao : ProductDao {
-    private val products = mutableListOf<Product>()
-
-    override suspend fun insert(product: Product): Long {
-        val id = (products.maxOfOrNull { it.id } ?: 0) + 1
-        products += product.copy(id = id)
-        return id
-    }
-
-    override suspend fun update(product: Product) {
-        products.replaceAll { if (it.id == product.id) product else it }
-    }
-
-    override suspend fun getById(id: Long) = products.find { it.id == id }
-    override suspend fun getByBarcode(barcode: String) = products.find { it.barcode == barcode }
-    override fun observeById(id: Long): Flow<Product?> = flowOf(products.find { it.id == id })
-    override fun search(query: String): Flow<List<Product>> = flowOf(products.toList())
-    override fun observeFavorites(): Flow<List<Product>> = flowOf(products.filter { it.isFavorite })
-    override fun observeRecent(limit: Int): Flow<List<Product>> = flowOf(emptyList())
-    override suspend fun setFavorite(id: Long, favorite: Boolean) {
-        products.replaceAll { if (it.id == id) it.copy(isFavorite = favorite) else it }
     }
 }

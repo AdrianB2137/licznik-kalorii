@@ -93,7 +93,7 @@ Dane profilu (waga, wzrost, wiek, płeć, aktywność, cel kcal) są w DataStore
 - [x] Ekran dziennika
 - [x] Wyszukiwanie i szczegóły produktu
 - [x] Skaner kodów (CameraX + ML Kit) i pobieranie z Open Food Facts
-- [ ] Własne posiłki
+- [x] Własne posiłki
 - [x] Profil i wyliczanie dziennego celu
 
 ## Uruchomienie

@@ -16,9 +16,9 @@ sealed interface Route {
     @Serializable
     data class AddProduct(val pickIngredient: Boolean = false, val epochDay: Long? = null) : Route
 
-    /** 3. Skaner kodu kreskowego. [epochDay] jak w [AddProduct]. */
+    /** 3. Skaner kodu kreskowego. [pickIngredient] i [epochDay] jak w [AddProduct]. */
     @Serializable
-    data class Scanner(val epochDay: Long? = null) : Route
+    data class Scanner(val epochDay: Long? = null, val pickIngredient: Boolean = false) : Route
 
     /** 4. Szczegóły produktu. [epochDay] to dzień dziennika (`null` = dzisiaj). */
     @Serializable

@@ -1,0 +1,83 @@
+package pl.adrianboron.licznikkalorii
+
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import pl.adrianboron.licznikkalorii.data.local.dao.MealDao
+import pl.adrianboron.licznikkalorii.data.local.dao.ProductDao
+import pl.adrianboron.licznikkalorii.data.local.entity.IngredientWithProduct
+import pl.adrianboron.licznikkalorii.data.local.entity.Meal
+import pl.adrianboron.licznikkalorii.data.local.entity.MealIngredient
+import pl.adrianboron.licznikkalorii.data.local.entity.MealWithIngredients
+import pl.adrianboron.licznikkalorii.data.local.entity.Product
+
+/** Prosta baza produktów w pamięci do testów jednostkowych. */
+internal class FakeProductDao : ProductDao {
+    private val products = mutableListOf<Product>()
+
+    override suspend fun insert(product: Product): Long {
+        val id = (products.maxOfOrNull { it.id } ?: 0) + 1
+        products += product.copy(id = id)
+        return id
+    }
+
+    override suspend fun update(product: Product) {
+        products.replaceAll { if (it.id == product.id) product else it }
+    }
+
+    override suspend fun getById(id: Long) = products.find { it.id == id }
+    override suspend fun getByBarcode(barcode: String) = products.find { it.barcode == barcode }
+    override fun observeById(id: Long): Flow<Product?> = flowOf(products.find { it.id == id })
+    override fun search(query: String): Flow<List<Product>> = flowOf(products.toList())
+    override fun observeFavorites(): Flow<List<Product>> = flowOf(products.filter { it.isFavorite })
+    override fun observeRecent(limit: Int): Flow<List<Product>> = flowOf(emptyList())
+    override suspend fun setFavorite(id: Long, favorite: Boolean) {
+        products.replaceAll { if (it.id == id) it.copy(isFavorite = favorite) else it }
+    }
+}
+
+/** Posiłki w pamięci; składniki łączy z produktami z [products]. */
+internal class FakeMealDao(private val products: FakeProductDao) : MealDao {
+    val meals = MutableStateFlow<List<Meal>>(emptyList())
+    val ingredients = mutableListOf<MealIngredient>()
+
+    override suspend fun insertMeal(meal: Meal): Long {
+        val id = (meals.value.maxOfOrNull { it.id } ?: 0) + 1
+        meals.value = meals.value + meal.copy(id = id)
+        return id
+    }
+
+    override suspend fun updateMeal(meal: Meal) {
+        meals.value = meals.value.map { if (it.id == meal.id) meal else it }
+    }
+
+    override suspend fun insertIngredients(ingredients: List<MealIngredient>) {
+        ingredients.forEach { this.ingredients += it.copy(id = this.ingredients.size + 1L) }
+    }
+
+    override suspend fun deleteIngredients(mealId: Long) {
+        ingredients.removeAll { it.mealId == mealId }
+    }
+
+    override suspend fun markDeleted(id: Long) {
+        meals.value = meals.value.map { if (it.id == id) it.copy(isDeleted = true) else it }
+    }
+
+    override suspend fun restore(id: Long) {
+        meals.value = meals.value.map { if (it.id == id) it.copy(isDeleted = false) else it }
+    }
+
+    override fun observeAll(): Flow<List<MealWithIngredients>> =
+        meals.map { list -> list.filterNot { it.isDeleted }.map { withIngredients(it) } }
+
+    override fun observeById(id: Long): Flow<MealWithIngredients?> =
+        meals.map { list -> list.find { it.id == id }?.let { withIngredients(it) } }
+
+    override suspend fun getById(id: Long): MealWithIngredients? = meals.value.find { it.id == id }?.let { withIngredients(it) }
+
+    private suspend fun withIngredients(meal: Meal) = MealWithIngredients(
+        meal,
+        ingredients.filter { it.mealId == meal.id }.map { IngredientWithProduct(it, products.getById(it.productId)!!) },
+    )
+}
