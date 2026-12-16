@@ -52,3 +52,24 @@ object CalorieCalculator {
     fun dailyNeed(weightKg: Double, heightCm: Double, age: Int, sex: Sex, activity: ActivityLevel): Int =
         (basalMetabolicRate(weightKg, heightCm, age, sex) * activity.factor).roundToInt()
 }
+
+/** Dzienne cele makroskładników w gramach. */
+data class MacroGoals(val protein: Int, val fat: Int, val carbs: Int) {
+    companion object {
+        /** Udział kalorii: białko 20%, tłuszcze 30%, węglowodany 50%. */
+        const val PROTEIN_SHARE = 0.20
+        const val FAT_SHARE = 0.30
+        const val CARBS_SHARE = 0.50
+
+        private const val KCAL_PER_G_PROTEIN = 4.0
+        private const val KCAL_PER_G_FAT = 9.0
+        private const val KCAL_PER_G_CARBS = 4.0
+
+        /** Rozkłada cel kalorii na gramy makroskładników. */
+        fun forGoal(goalKcal: Int) = MacroGoals(
+            protein = (goalKcal * PROTEIN_SHARE / KCAL_PER_G_PROTEIN).roundToInt(),
+            fat = (goalKcal * FAT_SHARE / KCAL_PER_G_FAT).roundToInt(),
+            carbs = (goalKcal * CARBS_SHARE / KCAL_PER_G_CARBS).roundToInt(),
+        )
+    }
+}

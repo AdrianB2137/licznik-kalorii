@@ -2,6 +2,7 @@ package pl.adrianboron.licznikkalorii.ui.navigation
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -22,7 +23,17 @@ fun AppNavHost(navController: NavHostController, modifier: Modifier = Modifier) 
         modifier = modifier,
     ) {
         composable<Route.Diary> {
-            DiaryScreen(onAddClick = { navController.navigate(Route.AddProduct()) })
+            DiaryScreen(
+                onAddClick = { navController.navigate(Route.AddProduct()) },
+                onSetGoalClick = {
+                    // Jak kliknięcie zakładki Profil w dolnym pasku.
+                    navController.navigate(Route.Profile) {
+                        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                },
+            )
         }
 
         composable<Route.AddProduct> { entry ->
