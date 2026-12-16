@@ -13,8 +13,8 @@ import pl.adrianboron.licznikkalorii.domain.sum
  * Własny posiłek złożony z kilku produktów.
  *
  * Usunięty posiłek tylko dostaje [isDeleted] i znika z listy posiłków.
- * Zostaje w bazie razem ze składnikami, żeby wpisy w dzienniku z dni,
- * w których był jedzony, nadal miały nazwę i kalorie.
+ * Zostaje w bazie, bo wskazują go wpisy w dzienniku (ich nazwa i kalorie
+ * są zapamiętane we wpisie, więc się nie zmieniają).
  */
 @Entity(tableName = "meals")
 data class Meal(

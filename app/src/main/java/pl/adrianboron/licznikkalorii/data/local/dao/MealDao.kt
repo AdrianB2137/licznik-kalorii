@@ -53,4 +53,8 @@ interface MealDao {
     @Transaction
     @Query("SELECT * FROM meals WHERE id = :id")
     fun observeById(id: Long): Flow<MealWithIngredients?>
+
+    @Transaction
+    @Query("SELECT * FROM meals WHERE id = :id")
+    suspend fun getById(id: Long): MealWithIngredients?
 }

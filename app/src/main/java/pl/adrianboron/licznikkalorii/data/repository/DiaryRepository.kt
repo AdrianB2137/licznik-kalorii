@@ -4,8 +4,9 @@ import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import pl.adrianboron.licznikkalorii.data.local.dao.DiaryDao
+import pl.adrianboron.licznikkalorii.data.local.dao.MealDao
+import pl.adrianboron.licznikkalorii.data.local.dao.ProductDao
 import pl.adrianboron.licznikkalorii.data.local.entity.DiaryEntry
-import pl.adrianboron.licznikkalorii.data.local.entity.DiaryEntryWithFood
 import pl.adrianboron.licznikkalorii.domain.MealType
 import pl.adrianboron.licznikkalorii.domain.Nutrition
 import pl.adrianboron.licznikkalorii.domain.sum
@@ -13,7 +14,7 @@ import pl.adrianboron.licznikkalorii.domain.sum
 /** Wpisy jednej pory posiłku (np. śniadania) z ich sumą. */
 data class DiarySection(
     val mealType: MealType,
-    val entries: List<DiaryEntryWithFood>,
+    val entries: List<DiaryEntry>,
 ) {
     val total: Nutrition get() = entries.map { it.nutrition }.sum()
 }
@@ -26,27 +27,44 @@ data class DiaryDay(
     val total: Nutrition get() = sections.map { it.total }.sum()
 
     companion object {
-        fun of(date: LocalDate, entries: List<DiaryEntryWithFood>): DiaryDay {
-            val byType = entries.groupBy { it.entry.mealType }
+        fun of(date: LocalDate, entries: List<DiaryEntry>): DiaryDay {
+            val byType = entries.groupBy { it.mealType }
             return DiaryDay(
                 date = date,
                 sections = MealType.entries.map { DiarySection(it, byType[it].orEmpty()) },
             )
         }
+
+        fun empty(date: LocalDate) = of(date, emptyList())
     }
 }
 
-class DiaryRepository(private val dao: DiaryDao) {
+class DiaryRepository(
+    private val dao: DiaryDao,
+    private val productDao: ProductDao,
+    private val mealDao: MealDao,
+) {
     fun observeDay(date: LocalDate): Flow<DiaryDay> =
         dao.observeByDate(date).map { DiaryDay.of(date, it) }
 
-    suspend fun addProduct(date: LocalDate, mealType: MealType, productId: Long, grams: Double): Long =
-        dao.insert(DiaryEntry.forProduct(date, mealType, productId, grams))
+    /** Dodaje produkt do dziennika, zapamiętując jego obecne wartości odżywcze. */
+    suspend fun addProduct(date: LocalDate, mealType: MealType, productId: Long, grams: Double): Long {
+        val product = requireNotNull(productDao.getById(productId)) { "Nie ma produktu $productId" }
+        return dao.insert(DiaryEntry.forProduct(date, mealType, product, grams))
+    }
 
-    suspend fun addMeal(date: LocalDate, mealType: MealType, mealId: Long, grams: Double): Long =
-        dao.insert(DiaryEntry.forMeal(date, mealType, mealId, grams))
+    /** Dodaje część własnego posiłku, zapamiętując jego obecny skład. */
+    suspend fun addMeal(date: LocalDate, mealType: MealType, mealId: Long, grams: Double): Long {
+        val meal = requireNotNull(mealDao.getById(mealId)) { "Nie ma posiłku $mealId" }
+        return dao.insert(DiaryEntry.forMeal(date, mealType, meal, grams))
+    }
 
     suspend fun update(entry: DiaryEntry) = dao.update(entry)
 
     suspend fun delete(id: Long) = dao.delete(id)
+
+    /** Przywraca usunięty wpis (np. po „Cofnij”), z tym samym id. */
+    suspend fun restore(entry: DiaryEntry) {
+        dao.insert(entry)
+    }
 }

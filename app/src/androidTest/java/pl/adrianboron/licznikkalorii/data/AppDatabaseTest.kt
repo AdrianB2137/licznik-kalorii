@@ -36,7 +36,7 @@ class AppDatabaseTest {
         db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
         products = ProductRepository(db.productDao())
         meals = MealRepository(db.mealDao())
-        diary = DiaryRepository(db.diaryDao())
+        diary = DiaryRepository(db.diaryDao(), db.productDao(), db.mealDao())
     }
 
     @After
@@ -131,5 +131,40 @@ class AppDatabaseTest {
         val history = diary.observeDay(today.minusDays(3)).first()
         assertEquals(listOf("Owsianka"), history.sections.flatMap { s -> s.entries.map { it.name } })
         assertEquals(370.0, history.total.kcal, 1e-9)
+    }
+
+    @Test
+    fun diaryHistoryDoesNotChangeWhenProductOrMealIsEditedLater() = runTest {
+        val milk = products.save(product("Mleko 2%", 50.0, barcode = "5900000000002"))
+        val oats = products.save(product("Płatki", 370.0))
+        val mealId = meals.save(Meal(name = "Owsianka"), listOf(MealIngredient(mealId = 0, productId = oats, grams = 100.0)))
+        val yesterday = today.minusDays(1)
+        diary.addProduct(yesterday, MealType.SNACK, milk, 200.0)
+        diary.addMeal(yesterday, MealType.BREAKFAST, mealId, 100.0)
+
+        // Ponowne zeskanowanie produktu z nowymi danymi i zmiana składu posiłku.
+        products.save(product("Mleko 3,2%", 60.0, barcode = "5900000000002"))
+        meals.save(Meal(id = mealId, name = "Owsianka z bananem"), listOf(MealIngredient(mealId = 0, productId = oats, grams = 50.0), MealIngredient(mealId = 0, productId = milk, grams = 250.0)))
+
+        val history = diary.observeDay(yesterday).first()
+        assertEquals(listOf("Owsianka", "Mleko 2%"), history.sections.flatMap { s -> s.entries.map { it.name } })
+        assertEquals(370.0 + 100.0, history.total.kcal, 1e-9)
+
+        // Nowy wpis bierze już nowe wartości.
+        diary.addProduct(today, MealType.SNACK, milk, 100.0)
+        assertEquals(60.0, diary.observeDay(today).first().total.kcal, 1e-9)
+    }
+
+    @Test
+    fun deletedEntryCanBeRestored() = runTest {
+        val bread = products.save(product("Chleb", 250.0))
+        val id = diary.addProduct(today, MealType.LUNCH, bread, 100.0)
+        val entry = diary.observeDay(today).first().sections.flatMap { it.entries }.single()
+
+        diary.delete(id)
+        assertEquals(0.0, diary.observeDay(today).first().total.kcal, 1e-9)
+
+        diary.restore(entry)
+        assertEquals(listOf(entry), diary.observeDay(today).first().sections.flatMap { it.entries })
     }
 }
