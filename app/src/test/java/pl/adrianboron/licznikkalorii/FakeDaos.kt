@@ -14,6 +14,8 @@ import pl.adrianboron.licznikkalorii.data.local.entity.Meal
 import pl.adrianboron.licznikkalorii.data.local.entity.MealIngredient
 import pl.adrianboron.licznikkalorii.data.local.entity.MealWithIngredients
 import pl.adrianboron.licznikkalorii.data.local.entity.Product
+import pl.adrianboron.licznikkalorii.domain.DailyTotal
+import pl.adrianboron.licznikkalorii.domain.sum
 
 /** Prosta baza produktów w pamięci do testów jednostkowych. */
 internal class FakeProductDao : ProductDao {
@@ -105,4 +107,15 @@ internal class FakeDiaryDao : DiaryDao {
 
     override fun observeByDate(date: LocalDate): Flow<List<DiaryEntry>> =
         entries.map { list -> list.filter { it.date == date }.sortedBy { it.id } }
+
+    override fun observeDailyTotals(from: LocalDate, to: LocalDate): Flow<List<DailyTotal>> =
+        entries.map { list ->
+            list.filter { !it.date.isBefore(from) && !it.date.isAfter(to) }
+                .groupBy { it.date }
+                .toSortedMap()
+                .map { (date, dayEntries) ->
+                    val sum = dayEntries.map { it.nutrition }.sum()
+                    DailyTotal(date, sum.kcal, sum.protein, sum.fat, sum.carbs)
+                }
+        }
 }

@@ -35,4 +35,8 @@ sealed interface Route {
     /** 7. Profil i dzienny cel. */
     @Serializable
     data object Profile : Route
+
+    /** 8. Statystyki. */
+    @Serializable
+    data object Stats : Route
 }

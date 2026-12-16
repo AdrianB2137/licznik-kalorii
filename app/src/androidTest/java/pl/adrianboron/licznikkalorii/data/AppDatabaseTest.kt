@@ -196,4 +196,21 @@ class AppDatabaseTest {
         assertEquals(150.0, snack.nutrition.kcal, 1e-9)
         assertEquals(emptyList<Any>(), day.sections.single { it.mealType == MealType.BREAKFAST }.entries)
     }
+
+    @Test
+    fun dailyTotalsSumEachDayInRange() = runTest {
+        val bread = products.save(product("Chleb", 250.0))
+        val milk = products.save(product("Mleko", 50.0))
+        diary.addProduct(today, MealType.BREAKFAST, bread, 100.0)
+        diary.addProduct(today, MealType.DINNER, milk, 200.0)
+        diary.addProduct(today.minusDays(2), MealType.LUNCH, bread, 50.0)
+        diary.addProduct(today.minusDays(10), MealType.LUNCH, bread, 100.0)
+
+        val totals = diary.observeDailyTotals(today.minusDays(6), today).first()
+
+        assertEquals(listOf(today.minusDays(2), today), totals.map { it.date })
+        assertEquals(125.0, totals[0].kcal, 1e-9)
+        assertEquals(350.0, totals[1].kcal, 1e-9)
+        assertEquals(3.0, totals[1].protein, 1e-9)
+    }
 }

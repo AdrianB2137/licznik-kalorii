@@ -7,6 +7,7 @@ import pl.adrianboron.licznikkalorii.data.local.dao.DiaryDao
 import pl.adrianboron.licznikkalorii.data.local.dao.MealDao
 import pl.adrianboron.licznikkalorii.data.local.dao.ProductDao
 import pl.adrianboron.licznikkalorii.data.local.entity.DiaryEntry
+import pl.adrianboron.licznikkalorii.domain.DailyTotal
 import pl.adrianboron.licznikkalorii.domain.MealType
 import pl.adrianboron.licznikkalorii.domain.Nutrition
 import pl.adrianboron.licznikkalorii.domain.sum
@@ -46,6 +47,10 @@ class DiaryRepository(
 ) {
     fun observeDay(date: LocalDate): Flow<DiaryDay> =
         dao.observeByDate(date).map { DiaryDay.of(date, it) }
+
+    /** Sumy dni z wpisami od [from] do [to] włącznie. */
+    fun observeDailyTotals(from: LocalDate, to: LocalDate): Flow<List<DailyTotal>> =
+        dao.observeDailyTotals(from, to)
 
     /** Dodaje produkt do dziennika, zapamiętując jego obecne wartości odżywcze. */
     suspend fun addProduct(date: LocalDate, mealType: MealType, productId: Long, grams: Double): Long {

@@ -20,6 +20,7 @@ import pl.adrianboron.licznikkalorii.ui.screens.NewMealScreen
 import pl.adrianboron.licznikkalorii.ui.screens.ProductDetailsScreen
 import pl.adrianboron.licznikkalorii.ui.screens.ProfileScreen
 import pl.adrianboron.licznikkalorii.ui.screens.ScannerScreen
+import pl.adrianboron.licznikkalorii.ui.screens.StatsScreen
 
 @Composable
 fun AppNavHost(navController: NavHostController, modifier: Modifier = Modifier) {
@@ -126,6 +127,9 @@ fun AppNavHost(navController: NavHostController, modifier: Modifier = Modifier) 
             )
         }
 
+        composable<Route.Stats> {
+            StatsScreen()
+        }
         composable<Route.Profile> {
             ProfileScreen()
         }

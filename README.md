@@ -12,6 +12,7 @@ Projekt zaliczeniowy z przedmiotu **Aplikacje mobilne**.
 - **Skanowanie kodów kreskowych**: aparat odczytuje kod EAN produktu, a aplikacja pobiera jego wartości odżywcze z bazy Open Food Facts.
 - **Wyszukiwanie produktów** po nazwie, z listą ostatnio dodawanych i ulubionych.
 - **Własne posiłki**: łączenie kilku produktów (z gramaturą) w jeden posiłek, z automatycznie liczoną sumą kalorii i makroskładników.
+- **Statystyki**: wykres kalorii z ostatnich 7 lub 30 dni z linią celu, średnia dzienna kcal i makroskładników oraz liczba dni w normie.
 - **Profil i cel**: waga, wzrost, wiek, płeć i poziom aktywności, z których wyliczany jest dzienny cel kalorii (można go zmienić ręcznie).
 
 ## Ekrany
@@ -27,6 +28,7 @@ Interfejs jest zbudowany z komponentów [Material 3](https://m3.material.io/comp
 | 5 | Moje posiłki | Card, Menu, FAB, Navigation bar |
 | 6 | Nowy posiłek | Outlined text field, List, Outlined button, Card, Text button |
 | 7 | Profil i dzienny cel | Outlined text field, Segmented button, Exposed dropdown menu, Filled button |
+| 8 | Statystyki | Top app bar, Segmented button, Card, wykres słupkowy (Canvas), Navigation bar |
 
 ### Przepływ między ekranami
 
@@ -41,7 +43,7 @@ Interfejs jest zbudowany z komponentów [Material 3](https://m3.material.io/comp
 
 5 Moje posiłki ──„+”──▶ 6 Nowy posiłek ──„Dodaj składnik”──▶ 2 (wybór produktu) ──▶ 6
 
-Navigation bar: 1 Dziennik • 5 Posiłki • 7 Profil
+Navigation bar: 1 Dziennik • 5 Posiłki • 8 Statystyki • 7 Profil
 ```
 
 ### Wireframe'y
@@ -50,7 +52,7 @@ Navigation bar: 1 Dziennik • 5 Posiłki • 7 Profil
 |---|---|---|
 | ![Dziennik](docs/wireframes/01-main.png) | ![Dodaj produkt](docs/wireframes/02-produkty.png) | ![Skaner](docs/wireframes/03-skaner.png) |
 | ![Szczegóły produktu](docs/wireframes/04-szczegoly.png) | ![Moje posiłki](docs/wireframes/05-posilki.png) | ![Nowy posiłek](docs/wireframes/06-nowyposilek.png) |
-| ![Profil](docs/wireframes/07-profil.png) | | |
+| ![Profil](docs/wireframes/07-profil.png) | ![Statystyki](docs/wireframes/08-statystyki.png) | |
 
 ## Technologie
 
