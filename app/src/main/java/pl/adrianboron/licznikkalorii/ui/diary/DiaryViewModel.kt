@@ -39,6 +39,9 @@ data class DiaryUiState(
     val isEmpty: Boolean get() = day.sections.all { it.entries.isEmpty() }
 }
 
+/** Wpis dodany na innym ekranie, o którym dziennik ma powiedzieć. */
+data class AddedEntry(val id: Long, val name: String)
+
 /** Komunikat do snackbara; [undo] jest akcją „Cofnij”. */
 data class DiaryMessage(val text: String, val undo: (() -> Unit)? = null)
 
@@ -74,6 +77,17 @@ class DiaryViewModel(
     fun nextDay() = selectedDate.update { it.plusDays(1) }
     fun selectDate(date: LocalDate) = selectedDate.update { date }
     fun goToToday() = selectedDate.update { clock() }
+
+    /** Pokazuje „Dodano” z możliwością cofnięcia (usuwa ten wpis). */
+    fun showAdded(added: AddedEntry) {
+        viewModelScope.launch {
+            _messages.send(
+                DiaryMessage("Dodano: ${added.name}") {
+                    viewModelScope.launch { diary.delete(added.id) }
+                },
+            )
+        }
+    }
 
     fun delete(entry: DiaryEntry) {
         viewModelScope.launch {
