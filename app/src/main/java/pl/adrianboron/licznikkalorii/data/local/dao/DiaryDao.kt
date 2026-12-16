@@ -7,6 +7,7 @@ import androidx.room.Update
 import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 import pl.adrianboron.licznikkalorii.data.local.entity.DiaryEntry
+import pl.adrianboron.licznikkalorii.domain.DailyTotal
 
 @Dao
 interface DiaryDao {
@@ -22,4 +23,20 @@ interface DiaryDao {
     /** Wpisy z danego dnia w kolejności dodania. */
     @Query("SELECT * FROM diary_entries WHERE date = :date ORDER BY id")
     fun observeByDate(date: LocalDate): Flow<List<DiaryEntry>>
+
+    /** Suma kcal i makroskładników dla każdego dnia z wpisami w zakresie [from]..[to]. */
+    @Query(
+        """
+        SELECT date,
+            SUM(kcal100 * grams / 100.0) AS kcal,
+            SUM(protein100 * grams / 100.0) AS protein,
+            SUM(fat100 * grams / 100.0) AS fat,
+            SUM(carbs100 * grams / 100.0) AS carbs
+        FROM diary_entries
+        WHERE date BETWEEN :from AND :to
+        GROUP BY date
+        ORDER BY date
+        """,
+    )
+    fun observeDailyTotals(from: LocalDate, to: LocalDate): Flow<List<DailyTotal>>
 }
