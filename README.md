@@ -106,6 +106,26 @@ Dane profilu (waga, wzrost, wiek, płeć, aktywność, cel kcal) są w DataStore
 2. Otwórz folder w Android Studio.
 3. Uruchom aplikację na emulatorze lub telefonie z Androidem (do skanowania kodów potrzebny jest prawdziwy aparat).
 
+### Wydanie wersji
+
+Gotowy APK powstaje w GitHub Actions (`.github/workflows/release.yml`):
+
+1. Ustaw nową wersję w `versionName` (i zwiększ `versionCode`) w `app/build.gradle.kts`.
+2. Wypchnij tag z tą wersją, np. `git tag v1.0.0 && git push origin v1.0.0`.
+3. Workflow uruchamia testy, buduje release z R8, podpisuje go i dodaje `licznik-kalorii-1.0.0.apk` do [Releases](https://github.com/AdrianB2137/licznik-kalorii/releases).
+
+Klucz podpisu nie jest w repozytorium. Workflow bierze go z sekretów repozytorium:
+- `SIGNING_KEYSTORE_BASE64`: plik `.jks` w base64;
+- `SIGNING_STORE_PASSWORD`;
+- `SIGNING_KEY_ALIAS`;
+- `SIGNING_KEY_PASSWORD`.
+
+Lokalnie podpisany release da się zbudować, wskazując plik z tymi danymi (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`):
+
+```
+KEYSTORE_PROPERTIES=/ścieżka/do/keystore.properties ./gradlew assembleRelease
+```
+
 ## Autor
 
 Adrian Boroń
