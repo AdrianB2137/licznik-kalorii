@@ -9,14 +9,21 @@ import androidx.room.Relation
 import pl.adrianboron.licznikkalorii.domain.Nutrition
 import pl.adrianboron.licznikkalorii.domain.sum
 
-/** Własny posiłek złożony z kilku produktów. */
+/**
+ * Własny posiłek złożony z kilku produktów.
+ *
+ * Usunięty posiłek tylko dostaje [isDeleted] i znika z listy posiłków.
+ * Zostaje w bazie razem ze składnikami, żeby wpisy w dzienniku z dni,
+ * w których był jedzony, nadal miały nazwę i kalorie.
+ */
 @Entity(tableName = "meals")
 data class Meal(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
+    val isDeleted: Boolean = false,
 )
 
-/** Produkt w posiłku razem z jego gramaturą. Usunięcie posiłku usuwa składniki. */
+/** Produkt w posiłku razem z jego gramaturą. */
 @Entity(
     tableName = "meal_ingredients",
     foreignKeys = [

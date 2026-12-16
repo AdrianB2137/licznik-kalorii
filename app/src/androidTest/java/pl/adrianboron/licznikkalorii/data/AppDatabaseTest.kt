@@ -8,7 +8,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -120,15 +119,17 @@ class AppDatabaseTest {
     }
 
     @Test
-    fun deletingMealRemovesItsIngredientsAndDiaryEntries() = runTest {
+    fun deletedMealDisappearsFromListButStaysInDiaryHistory() = runTest {
         val oats = products.save(product("Płatki", 370.0))
         val mealId = meals.save(Meal(name = "Owsianka"), listOf(MealIngredient(mealId = 0, productId = oats, grams = 100.0)))
-        diary.addMeal(today, MealType.BREAKFAST, mealId, 100.0)
+        val other = meals.save(Meal(name = "Kanapka"), listOf(MealIngredient(mealId = 0, productId = oats, grams = 10.0)))
+        diary.addMeal(today.minusDays(3), MealType.BREAKFAST, mealId, 100.0)
 
         meals.delete(mealId)
 
-        assertNull(meals.observe(mealId).first())
-        assertEquals(0.0, diary.observeDay(today).first().total.kcal, 1e-9)
-        assertEquals(oats, products.get(oats)?.id)
+        assertEquals(listOf(other), meals.observeAll().first().map { it.meal.id })
+        val history = diary.observeDay(today.minusDays(3)).first()
+        assertEquals(listOf("Owsianka"), history.sections.flatMap { s -> s.entries.map { it.name } })
+        assertEquals(370.0, history.total.kcal, 1e-9)
     }
 }

@@ -21,6 +21,9 @@ class MealRepository(private val dao: MealDao) {
         return dao.saveMeal(meal.copy(name = meal.name.trim()), ingredients)
     }
 
-    /** Usuwa posiłek razem z jego składnikami i wpisami w dzienniku. */
-    suspend fun delete(id: Long) = dao.deleteMeal(id)
+    /**
+     * Usuwa posiłek z listy posiłków. Wpisy w dzienniku zostają, z tą samą
+     * nazwą i kaloriami co wcześniej.
+     */
+    suspend fun delete(id: Long) = dao.markDeleted(id)
 }

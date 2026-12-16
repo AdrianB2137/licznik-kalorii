@@ -24,8 +24,9 @@ interface MealDao {
     @Query("DELETE FROM meal_ingredients WHERE mealId = :mealId")
     suspend fun deleteIngredients(mealId: Long)
 
-    @Query("DELETE FROM meals WHERE id = :id")
-    suspend fun deleteMeal(id: Long)
+    /** Ukrywa posiłek na liście. Wpisy w dzienniku nadal go widzą. */
+    @Query("UPDATE meals SET isDeleted = 1 WHERE id = :id")
+    suspend fun markDeleted(id: Long)
 
     /**
      * Zapisuje nowy posiłek (gdy `meal.id == 0`) albo zmienia istniejący,
@@ -45,9 +46,10 @@ interface MealDao {
     }
 
     @Transaction
-    @Query("SELECT * FROM meals ORDER BY name COLLATE NOCASE")
+    @Query("SELECT * FROM meals WHERE isDeleted = 0 ORDER BY name COLLATE NOCASE")
     fun observeAll(): Flow<List<MealWithIngredients>>
 
+    /** Zwraca też usunięty posiłek, bo może go wskazywać wpis w dzienniku. */
     @Transaction
     @Query("SELECT * FROM meals WHERE id = :id")
     fun observeById(id: Long): Flow<MealWithIngredients?>

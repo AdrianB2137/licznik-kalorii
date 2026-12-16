@@ -14,8 +14,8 @@ import pl.adrianboron.licznikkalorii.domain.Nutrition
  * Wpis w dzienniku: zjedzony produkt **albo** własny posiłek o danej wadze.
  *
  * Dokładnie jedno z pól [productId] i [mealId] jest ustawione. Wpisy tworzy
- * się przez [forProduct] i [forMeal], które tego pilnują. Usunięcie
- * własnego posiłku usuwa też jego wpisy z dziennika.
+ * się przez [forProduct] i [forMeal], które tego pilnują. Wpisy zostają
+ * w dzienniku także po usunięciu własnego posiłku (patrz [Meal.isDeleted]).
  */
 @Entity(
     tableName = "diary_entries",
@@ -29,7 +29,6 @@ import pl.adrianboron.licznikkalorii.domain.Nutrition
             entity = Meal::class,
             parentColumns = ["id"],
             childColumns = ["mealId"],
-            onDelete = ForeignKey.CASCADE,
         ),
     ],
     indices = [Index("date"), Index("productId"), Index("mealId")],
