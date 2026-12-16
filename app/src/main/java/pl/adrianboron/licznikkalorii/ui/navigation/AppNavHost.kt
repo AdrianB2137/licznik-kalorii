@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.navigation.NavController
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -62,11 +63,10 @@ fun AppNavHost(navController: NavHostController, modifier: Modifier = Modifier) 
                 onPrefillShown = { entry.savedStateHandle[NEW_PRODUCT_BARCODE] = "" },
                 pickIngredient = pickIngredient,
                 onBack = { navController.popBackStack() },
-                onScanClick = { navController.navigate(Route.Scanner(route.epochDay)) },
+                onScanClick = { navController.navigate(Route.Scanner(route.epochDay, pickIngredient)) },
                 onProductClick = { productId ->
                     if (pickIngredient) {
-                        // Wybrany składnik wraca do ekranu Nowy posiłek.
-                        navController.popBackStack()
+                        navController.returnIngredient(productId)
                     } else {
                         navController.navigate(Route.ProductDetails(productId, route.epochDay))
                     }
@@ -75,7 +75,8 @@ fun AppNavHost(navController: NavHostController, modifier: Modifier = Modifier) 
         }
 
         composable<Route.Scanner> { entry ->
-            val epochDay = entry.toRoute<Route.Scanner>().epochDay
+            val route = entry.toRoute<Route.Scanner>()
+            val epochDay = route.epochDay
             ScannerScreen(
                 onBack = { navController.popBackStack() },
                 onAddManually = { product ->
@@ -87,6 +88,10 @@ fun AppNavHost(navController: NavHostController, modifier: Modifier = Modifier) 
                     navController.popBackStack()
                 },
                 onProductFound = { productId ->
+                    if (route.pickIngredient) {
+                        navController.returnIngredient(productId)
+                        return@ScannerScreen
+                    }
                     navController.navigate(Route.ProductDetails(productId, epochDay)) {
                         // Po odczytaniu kodu wstecz wraca do listy produktów, a nie do skanera.
                         popUpTo<Route.Scanner> { inclusive = true }
@@ -116,8 +121,10 @@ fun AppNavHost(navController: NavHostController, modifier: Modifier = Modifier) 
         }
 
         composable<Route.NewMeal> { entry ->
+            val pickedProductId by entry.savedStateHandle.getStateFlow(PICKED_PRODUCT_ID, 0L).collectAsState()
             NewMealScreen(
-                mealId = entry.toRoute<Route.NewMeal>().mealId,
+                pickedProductId = pickedProductId.takeIf { it != 0L },
+                onPickedProductConsumed = { entry.savedStateHandle[PICKED_PRODUCT_ID] = 0L },
                 onClose = { navController.popBackStack() },
                 onAddIngredientClick = { navController.navigate(Route.AddProduct(pickIngredient = true)) },
             )
@@ -134,3 +141,13 @@ private const val ADDED_ENTRY_NAME = "added_entry_name"
 private const val NEW_PRODUCT_BARCODE = "new_product_barcode"
 private const val NEW_PRODUCT_NAME = "new_product_name"
 private const val NEW_PRODUCT_BRAND = "new_product_brand"
+private const val PICKED_PRODUCT_ID = "picked_product_id"
+
+/**
+ * Oddaje produkt wybrany jako składnik do ekranu Nowy posiłek i wraca do niego,
+ * zamykając po drodze listę produktów i skaner.
+ */
+private fun NavController.returnIngredient(productId: Long) {
+    getBackStackEntry<Route.NewMeal>().savedStateHandle[PICKED_PRODUCT_ID] = productId
+    popBackStack<Route.NewMeal>(inclusive = false)
+}
