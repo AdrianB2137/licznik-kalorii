@@ -213,4 +213,20 @@ class AppDatabaseTest {
         assertEquals(350.0, totals[1].kcal, 1e-9)
         assertEquals(3.0, totals[1].protein, 1e-9)
     }
+
+    @Test
+    fun quickAddUsesAmountFromLatestDayOfProduct() = runTest {
+        val milk = products.save(product("Mleko", 50.0))
+        diary.addProduct(today.minusDays(5), MealType.BREAKFAST, milk, 250.0)
+        diary.addProduct(today.minusDays(1), MealType.BREAKFAST, milk, 30.0)
+        diary.addProduct(today.minusDays(3), MealType.BREAKFAST, milk, 200.0)
+
+        val (id, grams) = diary.quickAdd(today, MealType.SNACK, milk)
+        assertEquals(30.0, grams, 1e-9)
+
+        val bread = products.save(product("Chleb", 250.0))
+        assertEquals(100.0, diary.quickAdd(today, MealType.SNACK, bread).second, 1e-9)
+        val entry = diary.observeDay(today).first().sections.single { it.mealType == MealType.SNACK }.entries.first()
+        assertEquals(id, entry.id)
+    }
 }

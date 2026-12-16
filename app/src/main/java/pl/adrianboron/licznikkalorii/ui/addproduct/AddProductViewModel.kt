@@ -35,6 +35,7 @@ import pl.adrianboron.licznikkalorii.data.repository.ProductRepository
 import pl.adrianboron.licznikkalorii.domain.MealType
 import pl.adrianboron.licznikkalorii.ui.details.AddedToDiary
 import pl.adrianboron.licznikkalorii.ui.details.PortionForm
+import pl.adrianboron.licznikkalorii.ui.diary.DiaryFormat
 import pl.adrianboron.licznikkalorii.ui.meals.AddMealForm
 import pl.adrianboron.licznikkalorii.ui.navigation.Route
 
@@ -92,6 +93,9 @@ data class AddProductUiState(
 sealed interface AddProductEvent {
     data class ProductCreated(val productId: Long) : AddProductEvent
     data class MealAdded(val added: AddedToDiary) : AddProductEvent
+
+    /** Produkt dodany przyciskiem „+”; [message] to np. „Dodano 30 g: Mleko”. */
+    data class QuickAdded(val entryId: Long, val message: String) : AddProductEvent
 }
 
 /** Filtr, wyszukiwanie i okna razem, żeby zmieścić się w `combine`. */
@@ -228,6 +232,20 @@ class AddProductViewModel(
             _events.send(AddProductEvent.ProductCreated(id))
         }
         return true
+    }
+
+    /** „+” przy produkcie: dodaje go do dnia z dziennika ilością z ostatniego wpisu. */
+    fun quickAdd(product: Product) {
+        if (pickIngredient) return
+        viewModelScope.launch {
+            val (id, grams) = diary.quickAdd(date, MealType.forTime(now()), product.id)
+            _events.send(AddProductEvent.QuickAdded(id, "Dodano ${DiaryFormat.grams(grams)}: ${product.name}"))
+        }
+    }
+
+    /** „Cofnij” w snackbarze po szybkim dodaniu. */
+    fun undoQuickAdd(entryId: Long) {
+        viewModelScope.launch { diary.delete(entryId) }
     }
 
     fun startAddMeal(meal: MealWithIngredients) {

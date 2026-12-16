@@ -40,6 +40,12 @@ data class DiaryDay(
     }
 }
 
+/** Ilość przy szybkim dodawaniu produktu, którego nie ma jeszcze w dzienniku. */
+const val QUICK_ADD_DEFAULT_GRAMS = 100.0
+
+/** Ilość do szybkiego dodania: jak ostatnio, a bez historii [QUICK_ADD_DEFAULT_GRAMS]. */
+fun quickAddGrams(lastGrams: Double?): Double = lastGrams?.takeIf { it > 0.0 } ?: QUICK_ADD_DEFAULT_GRAMS
+
 class DiaryRepository(
     private val dao: DiaryDao,
     private val productDao: ProductDao,
@@ -62,6 +68,16 @@ class DiaryRepository(
     suspend fun addMeal(date: LocalDate, mealType: MealType, mealId: Long, grams: Double): Long {
         val meal = requireNotNull(mealDao.getById(mealId)) { "Nie ma posiłku $mealId" }
         return dao.insert(DiaryEntry.forMeal(date, mealType, meal, grams))
+    }
+
+    /**
+     * Szybkie dodanie produktu ilością z jego ostatniego wpisu
+     * (albo [QUICK_ADD_DEFAULT_GRAMS], gdy jeszcze go nie jedzono).
+     * Zwraca id wpisu i użytą gramaturę.
+     */
+    suspend fun quickAdd(date: LocalDate, mealType: MealType, productId: Long): Pair<Long, Double> {
+        val grams = quickAddGrams(dao.lastGramsOfProduct(productId))
+        return addProduct(date, mealType, productId, grams) to grams
     }
 
     suspend fun update(entry: DiaryEntry) = dao.update(entry)
