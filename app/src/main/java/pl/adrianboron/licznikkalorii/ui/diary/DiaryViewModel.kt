@@ -144,6 +144,23 @@ class DiaryViewModel(
         }
     }
 
+    /** „Kopiuj z poprzedniego dnia” w menu pory posiłku. */
+    fun copyFromPreviousDay(mealType: MealType) {
+        val date = selectedDate.value
+        val previous = date.minusDays(1)
+        viewModelScope.launch {
+            val ids = diary.copyMeal(from = previous, to = date, mealType = mealType)
+            val message = if (ids.isEmpty()) {
+                DiaryMessage(DiaryFormat.nothingToCopy(mealType, previous, clock()))
+            } else {
+                DiaryMessage(DiaryFormat.copied(ids.size)) {
+                    viewModelScope.launch { diary.deleteAll(ids) }
+                }
+            }
+            _messages.send(message)
+        }
+    }
+
     fun delete(entry: DiaryEntry) {
         viewModelScope.launch {
             diary.delete(entry.id)

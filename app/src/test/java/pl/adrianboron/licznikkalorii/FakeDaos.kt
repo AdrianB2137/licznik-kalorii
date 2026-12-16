@@ -15,6 +15,7 @@ import pl.adrianboron.licznikkalorii.data.local.entity.MealIngredient
 import pl.adrianboron.licznikkalorii.data.local.entity.MealWithIngredients
 import pl.adrianboron.licznikkalorii.data.local.entity.Product
 import pl.adrianboron.licznikkalorii.domain.DailyTotal
+import pl.adrianboron.licznikkalorii.domain.MealType
 import pl.adrianboron.licznikkalorii.domain.sum
 
 /** Prosta baza produktów w pamięci do testów jednostkowych. */
@@ -96,6 +97,15 @@ internal class FakeDiaryDao : DiaryDao {
         entries.value = entries.value.filterNot { it.id == id } + entry.copy(id = id)
         return id
     }
+
+    override suspend fun insertAll(entries: List<DiaryEntry>): List<Long> = entries.map { insert(it) }
+
+    override suspend fun deleteByIds(ids: List<Long>) {
+        entries.value = entries.value.filterNot { it.id in ids }
+    }
+
+    override suspend fun getByDateAndMeal(date: LocalDate, mealType: MealType): List<DiaryEntry> =
+        entries.value.filter { it.date == date && it.mealType == mealType }.sortedBy { it.id }
 
     override suspend fun update(entry: DiaryEntry) {
         entries.value = entries.value.map { if (it.id == entry.id) entry else it }

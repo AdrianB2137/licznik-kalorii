@@ -80,6 +80,20 @@ class DiaryRepository(
         return addProduct(date, mealType, productId, grams) to grams
     }
 
+    /**
+     * Kopiuje wpisy pory [mealType] z dnia [from] do dnia [to]: te same nazwy,
+     * gramatury i zapamiętane wartości na 100 g. Zwraca id nowych wpisów
+     * (pusta lista, gdy w [from] nic nie było).
+     */
+    suspend fun copyMeal(from: LocalDate, to: LocalDate, mealType: MealType): List<Long> {
+        val source = dao.getByDateAndMeal(from, mealType)
+        if (source.isEmpty()) return emptyList()
+        return dao.insertAll(source.map { it.copy(id = 0, date = to) })
+    }
+
+    /** Usuwa kilka wpisów naraz, np. cofając kopiowanie. */
+    suspend fun deleteAll(ids: List<Long>) = dao.deleteByIds(ids)
+
     suspend fun update(entry: DiaryEntry) = dao.update(entry)
 
     suspend fun delete(id: Long) = dao.delete(id)

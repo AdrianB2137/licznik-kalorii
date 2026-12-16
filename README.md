@@ -8,7 +8,7 @@ Projekt zaliczeniowy z przedmiotu **Aplikacje mobilne**.
 
 ## Funkcje
 
-- **Dziennik dnia**: zjedzone kalorie na tle dziennego celu oraz białko, tłuszcze i węglowodany, z podziałem na posiłki (śniadanie, obiad, kolacja, przekąski).
+- **Dziennik dnia**: zjedzone kalorie na tle dziennego celu oraz białko, tłuszcze i węglowodany, z podziałem na posiłki (śniadanie, obiad, kolacja, przekąski). Wpisy można poprawiać, a całą porę posiłku skopiować z poprzedniego dnia.
 - **Skanowanie kodów kreskowych**: aparat odczytuje kod EAN produktu, a aplikacja pobiera jego wartości odżywcze z bazy Open Food Facts.
 - **Wyszukiwanie produktów** po nazwie, z listą ostatnio dodawanych i ulubionych. Gdy produktu nie ma w telefonie, można go znaleźć po nazwie w Open Food Facts.
 - **Własne posiłki**: łączenie kilku produktów (z gramaturą) w jeden posiłek, z automatycznie liczoną sumą kalorii i makroskładników.
