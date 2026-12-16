@@ -109,7 +109,10 @@ fun AppNavHost(navController: NavHostController, modifier: Modifier = Modifier) 
         }
 
         composable<Route.Meals> {
-            MealsScreen(onNewMealClick = { navController.navigate(Route.NewMeal()) })
+            MealsScreen(
+                onNewMealClick = { navController.navigate(Route.NewMeal()) },
+                onEditMeal = { mealId -> navController.navigate(Route.NewMeal(mealId)) },
+            )
         }
 
         composable<Route.NewMeal> { entry ->

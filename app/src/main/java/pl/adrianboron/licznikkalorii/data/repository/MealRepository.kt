@@ -26,4 +26,7 @@ class MealRepository(private val dao: MealDao) {
      * nazwą i kaloriami co wcześniej.
      */
     suspend fun delete(id: Long) = dao.markDeleted(id)
+
+    /** Przywraca usunięty posiłek na listę (np. po „Cofnij”). */
+    suspend fun restore(id: Long) = dao.restore(id)
 }

@@ -134,6 +134,19 @@ class AppDatabaseTest {
     }
 
     @Test
+    fun deletedMealCanBeRestored() = runTest {
+        val oats = products.save(product("Płatki", 370.0))
+        val mealId = meals.save(Meal(name = "Owsianka"), listOf(MealIngredient(mealId = 0, productId = oats, grams = 60.0)))
+
+        meals.delete(mealId)
+        meals.restore(mealId)
+
+        val restored = meals.observeAll().first().single()
+        assertEquals("Owsianka", restored.meal.name)
+        assertEquals(60.0, restored.totalGrams, 1e-9)
+    }
+
+    @Test
     fun diaryHistoryDoesNotChangeWhenProductOrMealIsEditedLater() = runTest {
         val milk = products.save(product("Mleko 2%", 50.0, barcode = "5900000000002"))
         val oats = products.save(product("Płatki", 370.0))
