@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.RestaurantMenu
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -65,12 +66,17 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlin.math.roundToInt
+import pl.adrianboron.licznikkalorii.data.local.entity.MealWithIngredients
 import pl.adrianboron.licznikkalorii.data.local.entity.Product
 import pl.adrianboron.licznikkalorii.ui.addproduct.AddProductEvent
 import pl.adrianboron.licznikkalorii.ui.addproduct.AddProductUiState
 import pl.adrianboron.licznikkalorii.ui.addproduct.AddProductViewModel
 import pl.adrianboron.licznikkalorii.ui.addproduct.NewProductForm
 import pl.adrianboron.licznikkalorii.ui.addproduct.ProductFilter
+import pl.adrianboron.licznikkalorii.ui.components.PortionDialog
+import pl.adrianboron.licznikkalorii.ui.details.AddedToDiary
+import pl.adrianboron.licznikkalorii.ui.diary.DiaryFormat
+import pl.adrianboron.licznikkalorii.ui.meals.MealsFormat
 import pl.adrianboron.licznikkalorii.ui.theme.LicznikKaloriiTheme
 
 /**
@@ -85,6 +91,7 @@ fun AddProductScreen(
     onProductClick: (productId: Long) -> Unit,
     newProductPrefill: NewProductForm? = null,
     onPrefillShown: () -> Unit = {},
+    onAddedToDiary: (AddedToDiary) -> Unit = {},
     viewModel: AddProductViewModel = viewModel(factory = AddProductViewModel.Factory),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -94,6 +101,7 @@ fun AddProductScreen(
             when (event) {
                 // Nowy produkt od razu przechodzi dalej, jak kliknięty na liście.
                 is AddProductEvent.ProductCreated -> onProductClick(event.productId)
+                is AddProductEvent.MealAdded -> onAddedToDiary(event.added)
             }
         }
     }
@@ -110,7 +118,24 @@ fun AddProductScreen(
         onCreateProduct = viewModel::createProduct,
         newProductPrefill = newProductPrefill,
         onPrefillShown = onPrefillShown,
+        onMealClick = viewModel::startAddMeal,
     )
+
+    state.mealForm?.let { form ->
+        PortionDialog(
+            title = form.meal.meal.name,
+            portion = form.portion,
+            onPortionChange = viewModel::onMealPortionChange,
+            mealType = form.mealType,
+            onMealTypeChange = viewModel::onMealTypeChange,
+            nutrition = form.nutrition,
+            confirmLabel = "Dodaj do dziennika",
+            onConfirm = viewModel::confirmAddMeal,
+            onDismiss = viewModel::cancelAddMeal,
+            label = "Porcja",
+            hint = "Cały posiłek to ${DiaryFormat.grams(form.meal.totalGrams)}",
+        )
+    }
 }
 
 @Composable
@@ -126,6 +151,7 @@ internal fun AddProductContent(
     onCreateProduct: (NewProductForm) -> Boolean,
     newProductPrefill: NewProductForm? = null,
     onPrefillShown: () -> Unit = {},
+    onMealClick: (MealWithIngredients) -> Unit = {},
 ) {
     // null = okno zamknięte; inaczej początkowe wartości (z wyszukiwarki albo skanera).
     var newProduct by remember { mutableStateOf<NewProductForm?>(null) }
@@ -161,7 +187,7 @@ internal fun AddProductContent(
         ) {
             if (!state.isSearching) {
                 item(key = "filters") {
-                    FilterChips(selected = state.filter, onSelect = onFilterChange)
+                    FilterChips(selected = state.filter, onSelect = onFilterChange, showMeals = !pickIngredient)
                 }
             }
             item(key = "header") {
@@ -178,7 +204,7 @@ internal fun AddProductContent(
                         CircularProgressIndicator()
                     }
                 }
-                state.products.isEmpty() -> item(key = "empty") {
+                state.isEmpty -> item(key = "empty") {
                     Text(
                         state.emptyMessage,
                         style = MaterialTheme.typography.bodyMedium,
@@ -186,16 +212,26 @@ internal fun AddProductContent(
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     )
                 }
-                else -> items(state.products, key = { it.id }) { product ->
-                    ProductRow(
-                        product = product,
-                        onClick = { onProductClick(product) },
-                        onToggleFavorite = { onToggleFavorite(product) },
-                    )
-                    HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                else -> {
+                    // Przy wyszukiwaniu posiłki i produkty są w osobnych grupach.
+                    val grouped = state.isSearching && state.meals.isNotEmpty()
+                    if (grouped) item(key = "meals-header") { SubHeader("Moje posiłki") }
+                    items(state.meals, key = { "meal-${it.meal.id}" }) { meal ->
+                        MealRow(meal = meal, onClick = { onMealClick(meal) })
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                    }
+                    if (grouped && state.products.isNotEmpty()) item(key = "products-header") { SubHeader("Produkty") }
+                    items(state.products, key = { it.id }) { product ->
+                        ProductRow(
+                            product = product,
+                            onClick = { onProductClick(product) },
+                            onToggleFavorite = { onToggleFavorite(product) },
+                        )
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                    }
                 }
             }
-            item(key = "new-product") {
+            if (!state.showsMealsOnly) item(key = "new-product") {
                 OutlinedButton(
                     onClick = { newProduct = NewProductForm(name = state.query.trim()) },
                     modifier = Modifier.padding(16.dp),
@@ -265,12 +301,12 @@ private fun SearchField(query: String, onQueryChange: (String) -> Unit, placehol
 }
 
 @Composable
-private fun FilterChips(selected: ProductFilter, onSelect: (ProductFilter) -> Unit) {
+private fun FilterChips(selected: ProductFilter, onSelect: (ProductFilter) -> Unit, showMeals: Boolean) {
     Row(
         modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        ProductFilter.entries.forEach { filter ->
+        ProductFilter.entries.filter { showMeals || it != ProductFilter.MEALS }.forEach { filter ->
             FilterChip(
                 selected = filter == selected,
                 onClick = { onSelect(filter) },
@@ -282,6 +318,31 @@ private fun FilterChips(selected: ProductFilter, onSelect: (ProductFilter) -> Un
                 },
             )
         }
+    }
+}
+
+@Composable
+private fun SubHeader(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp),
+    )
+}
+
+/** Własny posiłek na liście; kliknięcie otwiera okno porcji. */
+@Composable
+private fun MealRow(meal: MealWithIngredients, onClick: () -> Unit) {
+    ListItem(
+        onClick = onClick,
+        leadingContent = { Icon(Icons.Outlined.RestaurantMenu, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+        supportingContent = {
+            Text("${MealsFormat.ingredients(meal.ingredients.size)} • ${DiaryFormat.kcal(meal.totalNutrition.kcal)}")
+        },
+        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.background),
+    ) {
+        Text(meal.meal.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

@@ -1,11 +1,14 @@
 package pl.adrianboron.licznikkalorii
 
+import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import pl.adrianboron.licznikkalorii.data.local.dao.DiaryDao
 import pl.adrianboron.licznikkalorii.data.local.dao.MealDao
 import pl.adrianboron.licznikkalorii.data.local.dao.ProductDao
+import pl.adrianboron.licznikkalorii.data.local.entity.DiaryEntry
 import pl.adrianboron.licznikkalorii.data.local.entity.IngredientWithProduct
 import pl.adrianboron.licznikkalorii.data.local.entity.Meal
 import pl.adrianboron.licznikkalorii.data.local.entity.MealIngredient
@@ -80,4 +83,26 @@ internal class FakeMealDao(private val products: FakeProductDao) : MealDao {
         meal,
         ingredients.filter { it.mealId == meal.id }.map { IngredientWithProduct(it, products.getById(it.productId)!!) },
     )
+}
+
+/** Wpisy dziennika w pamięci. */
+internal class FakeDiaryDao : DiaryDao {
+    val entries = MutableStateFlow<List<DiaryEntry>>(emptyList())
+
+    override suspend fun insert(entry: DiaryEntry): Long {
+        val id = if (entry.id != 0L) entry.id else (entries.value.maxOfOrNull { it.id } ?: 0) + 1
+        entries.value = entries.value.filterNot { it.id == id } + entry.copy(id = id)
+        return id
+    }
+
+    override suspend fun update(entry: DiaryEntry) {
+        entries.value = entries.value.map { if (it.id == entry.id) entry else it }
+    }
+
+    override suspend fun delete(id: Long) {
+        entries.value = entries.value.filterNot { it.id == id }
+    }
+
+    override fun observeByDate(date: LocalDate): Flow<List<DiaryEntry>> =
+        entries.map { list -> list.filter { it.date == date }.sortedBy { it.id } }
 }

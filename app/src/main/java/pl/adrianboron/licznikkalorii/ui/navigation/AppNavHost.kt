@@ -11,6 +11,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import pl.adrianboron.licznikkalorii.ui.addproduct.NewProductForm
+import pl.adrianboron.licznikkalorii.ui.details.AddedToDiary
 import pl.adrianboron.licznikkalorii.ui.diary.AddedEntry
 import pl.adrianboron.licznikkalorii.ui.screens.AddProductScreen
 import pl.adrianboron.licznikkalorii.ui.screens.DiaryScreen
@@ -61,6 +62,7 @@ fun AppNavHost(navController: NavHostController, modifier: Modifier = Modifier) 
                     )
                 },
                 onPrefillShown = { entry.savedStateHandle[NEW_PRODUCT_BARCODE] = "" },
+                onAddedToDiary = { added -> navController.returnToDiary(added) },
                 pickIngredient = pickIngredient,
                 onBack = { navController.popBackStack() },
                 onScanClick = { navController.navigate(Route.Scanner(route.epochDay, pickIngredient)) },
@@ -103,13 +105,7 @@ fun AppNavHost(navController: NavHostController, modifier: Modifier = Modifier) 
         composable<Route.ProductDetails> {
             ProductDetailsScreen(
                 onBack = { navController.popBackStack() },
-                onAddedToDiary = { added ->
-                    navController.getBackStackEntry(Route.Diary).savedStateHandle.apply {
-                        set(ADDED_ENTRY_NAME, added.name)
-                        set(ADDED_ENTRY_ID, added.entryId)
-                    }
-                    navController.popBackStack(Route.Diary, inclusive = false)
-                },
+                onAddedToDiary = { added -> navController.returnToDiary(added) },
             )
         }
 
@@ -150,4 +146,13 @@ private const val PICKED_PRODUCT_ID = "picked_product_id"
 private fun NavController.returnIngredient(productId: Long) {
     getBackStackEntry<Route.NewMeal>().savedStateHandle[PICKED_PRODUCT_ID] = productId
     popBackStack<Route.NewMeal>(inclusive = false)
+}
+
+/** Wraca do Dziennika, który pokaże „Dodano” z możliwością cofnięcia. */
+private fun NavController.returnToDiary(added: AddedToDiary) {
+    getBackStackEntry(Route.Diary).savedStateHandle.apply {
+        set(ADDED_ENTRY_NAME, added.name)
+        set(ADDED_ENTRY_ID, added.entryId)
+    }
+    popBackStack(Route.Diary, inclusive = false)
 }
