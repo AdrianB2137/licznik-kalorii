@@ -19,7 +19,7 @@ import pl.adrianboron.licznikkalorii.domain.sum
 
 /** Prosta baza produktów w pamięci do testów jednostkowych. */
 internal class FakeProductDao : ProductDao {
-    private val products = mutableListOf<Product>()
+    val products = mutableListOf<Product>()
 
     override suspend fun insert(product: Product): Long {
         val id = (products.maxOfOrNull { it.id } ?: 0) + 1

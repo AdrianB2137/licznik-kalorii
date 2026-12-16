@@ -10,7 +10,7 @@ Projekt zaliczeniowy z przedmiotu **Aplikacje mobilne**.
 
 - **Dziennik dnia**: zjedzone kalorie na tle dziennego celu oraz białko, tłuszcze i węglowodany, z podziałem na posiłki (śniadanie, obiad, kolacja, przekąski).
 - **Skanowanie kodów kreskowych**: aparat odczytuje kod EAN produktu, a aplikacja pobiera jego wartości odżywcze z bazy Open Food Facts.
-- **Wyszukiwanie produktów** po nazwie, z listą ostatnio dodawanych i ulubionych.
+- **Wyszukiwanie produktów** po nazwie, z listą ostatnio dodawanych i ulubionych. Gdy produktu nie ma w telefonie, można go znaleźć po nazwie w Open Food Facts.
 - **Własne posiłki**: łączenie kilku produktów (z gramaturą) w jeden posiłek, z automatycznie liczoną sumą kalorii i makroskładników.
 - **Statystyki**: wykres kalorii z ostatnich 7 lub 30 dni z linią celu, średnia dzienna kcal i makroskładników oraz liczba dni w normie.
 - **Profil i cel**: waga, wzrost, wiek, płeć i poziom aktywności, z których wyliczany jest dzienny cel kalorii (można go zmienić ręcznie).

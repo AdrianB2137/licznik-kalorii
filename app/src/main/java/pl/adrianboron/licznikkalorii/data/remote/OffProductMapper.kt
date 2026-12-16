@@ -44,6 +44,21 @@ object OffProductMapper {
         )
     }
 
+    /**
+     * Wyniki wyszukiwania: tylko produkty z kodem, nazwą i kaloriami,
+     * bez powtórzeń tego samego kodu.
+     */
+    fun mapSearch(response: OffSearchResponse): List<Product> =
+        response.products
+            .mapNotNull { off ->
+                val barcode = off.code?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+                if (listOf(off.productNamePl, off.productName, off.genericName).all { it.isNullOrBlank() }) {
+                    return@mapNotNull null
+                }
+                (map(barcode, off) as? OffMapping.Success)?.product
+            }
+            .distinctBy { it.barcode }
+
     /** Kalorie na 100 g; gdy jest tylko energia w kJ, przeliczamy ją na kcal. */
     private fun JsonObject.kcal100g(): Double? {
         number("energy-kcal_100g")?.let { return it }

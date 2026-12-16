@@ -28,7 +28,25 @@ interface OpenFoodFactsApi {
         @Query("fields") fields: String = FIELDS,
     ): Response<OffProductResponse>
 
+    /**
+     * Wyszukiwanie tekstowe (`/cgi/search.pl`, jedyne w OFF, które szuka po nazwie).
+     * Polskie produkty (`cc=pl`) i polskie nazwy (`lc=pl`) są wyżej w wynikach.
+     */
+    @GET("cgi/search.pl")
+    suspend fun search(
+        @Query("search_terms") terms: String,
+        @Query("page_size") pageSize: Int = SEARCH_PAGE_SIZE,
+        @Query("fields") fields: String = FIELDS,
+        @Query("search_simple") simple: Int = 1,
+        @Query("action") action: String = "process",
+        @Query("json") json: Int = 1,
+        @Query("cc") country: String = "pl",
+        @Query("lc") language: String = "pl",
+    ): Response<OffSearchResponse>
+
     companion object {
+        const val SEARCH_PAGE_SIZE = 25
+
         const val BASE_URL = "https://world.openfoodfacts.org/"
 
         /** Pobieramy tylko pola, których używa aplikacja. */
@@ -76,7 +94,15 @@ data class OffProductResponse(
  * wartości bywają liczbami albo tekstem (np. `"12.5"`), a części brakuje.
  */
 @Serializable
+data class OffSearchResponse(
+    val count: Int = 0,
+    val products: List<OffProduct> = emptyList(),
+)
+
+@Serializable
 data class OffProduct(
+    /** Kod EAN; jest tylko w wynikach wyszukiwania (przy pobieraniu po kodzie leży obok). */
+    val code: String? = null,
     @SerialName("product_name") val productName: String? = null,
     @SerialName("product_name_pl") val productNamePl: String? = null,
     @SerialName("generic_name") val genericName: String? = null,
