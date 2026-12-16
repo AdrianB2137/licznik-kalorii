@@ -5,7 +5,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import pl.adrianboron.licznikkalorii.data.local.entity.DiaryEntry
-import pl.adrianboron.licznikkalorii.data.local.entity.DiaryEntryWithFood
 import pl.adrianboron.licznikkalorii.data.local.entity.IngredientWithProduct
 import pl.adrianboron.licznikkalorii.data.local.entity.Meal
 import pl.adrianboron.licznikkalorii.data.local.entity.MealIngredient
@@ -67,30 +66,31 @@ class NutritionCalculationTest {
     }
 
     @Test
-    fun `diary entry uses product or meal`() {
-        val productEntry = DiaryEntryWithFood(
-            entry = DiaryEntry.forProduct(day, MealType.SNACK, productId = 2, grams = 200.0),
-            product = milk,
-            meal = null,
-        )
-        val mealEntry = DiaryEntryWithFood(
-            entry = DiaryEntry.forMeal(day, MealType.BREAKFAST, mealId = 10, grams = 150.0),
-            product = null,
-            meal = porridge,
-        )
+    fun `diary entry remembers name and nutrition of product or meal`() {
+        val productEntry = DiaryEntry.forProduct(day, MealType.SNACK, milk, grams = 200.0)
+        val mealEntry = DiaryEntry.forMeal(day, MealType.BREAKFAST, porridge, grams = 150.0)
 
         assertEquals("Mleko 2%", productEntry.name)
+        assertEquals(2L, productEntry.productId)
         assertNutrition(Nutrition(100.0, 6.8, 4.0, 9.6), productEntry.nutrition)
         assertEquals("Owsianka", mealEntry.name)
+        assertEquals(10L, mealEntry.mealId)
         assertNutrition(Nutrition(155.0, 7.5, 4.25, 21.0), mealEntry.nutrition)
+    }
+
+    @Test
+    fun `changing grams of an entry rescales its nutrition`() {
+        val entry = DiaryEntry.forMeal(day, MealType.BREAKFAST, porridge, grams = 300.0)
+
+        assertNutrition(Nutrition(155.0, 7.5, 4.25, 21.0), entry.withGrams(150.0).nutrition)
     }
 
     @Test
     fun `diary day groups entries by meal type and sums them`() {
         val entries = listOf(
-            DiaryEntryWithFood(DiaryEntry.forMeal(day, MealType.BREAKFAST, 10, 300.0), null, porridge),
-            DiaryEntryWithFood(DiaryEntry.forProduct(day, MealType.SNACK, 2, 100.0), milk, null),
-            DiaryEntryWithFood(DiaryEntry.forProduct(day, MealType.SNACK, 1, 20.0), oats, null),
+            DiaryEntry.forMeal(day, MealType.BREAKFAST, porridge, 300.0),
+            DiaryEntry.forProduct(day, MealType.SNACK, milk, 100.0),
+            DiaryEntry.forProduct(day, MealType.SNACK, oats, 20.0),
         )
 
         val diaryDay = DiaryDay.of(day, entries)
@@ -103,14 +103,21 @@ class NutritionCalculationTest {
 
     @Test
     fun `diary entry must point to exactly one food and have positive grams`() {
+        fun entry(productId: Long?, mealId: Long?, grams: Double) = DiaryEntry(
+            date = day, mealType = MealType.LUNCH, productId = productId, mealId = mealId, name = "x",
+            grams = grams, kcal100 = 1.0, protein100 = 0.0, fat100 = 0.0, carbs100 = 0.0,
+        )
+        assertThrows(IllegalArgumentException::class.java) { entry(null, null, 100.0) }
+        assertThrows(IllegalArgumentException::class.java) { entry(1, 10, 100.0) }
+        assertThrows(IllegalArgumentException::class.java) { entry(1, null, 0.0) }
+    }
+
+    @Test
+    fun `meal without ingredients cannot be added to diary`() {
+        val empty = MealWithIngredients(Meal(id = 11, name = "Pusty"), emptyList())
+
         assertThrows(IllegalArgumentException::class.java) {
-            DiaryEntry(date = day, mealType = MealType.LUNCH, grams = 100.0)
-        }
-        assertThrows(IllegalArgumentException::class.java) {
-            DiaryEntry(date = day, mealType = MealType.LUNCH, productId = 1, mealId = 10, grams = 100.0)
-        }
-        assertThrows(IllegalArgumentException::class.java) {
-            DiaryEntry.forProduct(day, MealType.LUNCH, productId = 1, grams = 0.0)
+            DiaryEntry.forMeal(day, MealType.LUNCH, empty, 100.0)
         }
     }
 

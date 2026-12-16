@@ -1,11 +1,9 @@
 package pl.adrianboron.licznikkalorii.data.local.entity
 
-import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
-import androidx.room.Relation
 import java.time.LocalDate
 import pl.adrianboron.licznikkalorii.domain.MealType
 import pl.adrianboron.licznikkalorii.domain.Nutrition
@@ -13,9 +11,13 @@ import pl.adrianboron.licznikkalorii.domain.Nutrition
 /**
  * Wpis w dzienniku: zjedzony produkt **albo** własny posiłek o danej wadze.
  *
- * Dokładnie jedno z pól [productId] i [mealId] jest ustawione. Wpisy tworzy
- * się przez [forProduct] i [forMeal], które tego pilnują. Wpisy zostają
- * w dzienniku także po usunięciu własnego posiłku (patrz [Meal.isDeleted]).
+ * Wpis zapamiętuje nazwę i wartości odżywcze na 100 g z chwili dodania.
+ * Dzięki temu późniejsza zmiana produktu, edycja albo usunięcie posiłku nie
+ * zmieniają tego, co zostało już zapisane w dzienniku. [productId] i [mealId]
+ * wskazują źródło wpisu (dokładnie jedno z nich jest ustawione), np. żeby
+ * dodać to samo jeszcze raz.
+ *
+ * Wpisy tworzy się przez [forProduct] i [forMeal].
  */
 @Entity(
     tableName = "diary_entries",
@@ -39,7 +41,12 @@ data class DiaryEntry(
     val mealType: MealType,
     val productId: Long? = null,
     val mealId: Long? = null,
+    val name: String,
     val grams: Double,
+    val kcal100: Double,
+    val protein100: Double,
+    val fat100: Double,
+    val carbs100: Double,
 ) {
     init {
         require((productId == null) != (mealId == null)) {
@@ -48,29 +55,46 @@ data class DiaryEntry(
         require(grams > 0.0) { "Gramatura musi być większa od zera." }
     }
 
-    companion object {
-        fun forProduct(date: LocalDate, mealType: MealType, productId: Long, grams: Double) =
-            DiaryEntry(date = date, mealType = mealType, productId = productId, grams = grams)
-
-        fun forMeal(date: LocalDate, mealType: MealType, mealId: Long, grams: Double) =
-            DiaryEntry(date = date, mealType = mealType, mealId = mealId, grams = grams)
-    }
-}
-
-/** Wpis z dziennika razem z produktem albo posiłkiem, który wskazuje. */
-data class DiaryEntryWithFood(
-    @Embedded val entry: DiaryEntry,
-    @Relation(parentColumn = "productId", entityColumn = "id")
-    val product: Product?,
-    @Relation(entity = Meal::class, parentColumn = "mealId", entityColumn = "id")
-    val meal: MealWithIngredients?,
-) {
-    /** Nazwa do wyświetlenia w dzienniku. */
-    val name: String get() = product?.name ?: meal?.meal?.name.orEmpty()
-
-    /** Wartości odżywcze tego wpisu dla zapisanej gramatury. */
+    /** Wartości odżywcze tego wpisu, liczone z zapamiętanych wartości na 100 g. */
     val nutrition: Nutrition
-        get() = product?.nutritionFor(entry.grams)
-            ?: meal?.nutritionFor(entry.grams)
-            ?: Nutrition.ZERO
+        get() = Nutrition(kcal100, protein100, fat100, carbs100) * (grams / 100.0)
+
+    /** Ten sam wpis z inną gramaturą; wartości na 100 g zostają te same. */
+    fun withGrams(newGrams: Double) = copy(grams = newGrams)
+
+    companion object {
+        fun forProduct(date: LocalDate, mealType: MealType, product: Product, grams: Double) =
+            create(date, mealType, grams, product.name, product.per100g, productId = product.id)
+
+        /**
+         * Wpis z części posiłku. Wartości na 100 g to suma składników
+         * podzielona przez łączną wagę posiłku.
+         */
+        fun forMeal(date: LocalDate, mealType: MealType, meal: MealWithIngredients, grams: Double): DiaryEntry {
+            require(meal.totalGrams > 0.0) { "Posiłek nie ma składników." }
+            val per100g = meal.totalNutrition * (100.0 / meal.totalGrams)
+            return create(date, mealType, grams, meal.meal.name, per100g, mealId = meal.meal.id)
+        }
+
+        private fun create(
+            date: LocalDate,
+            mealType: MealType,
+            grams: Double,
+            name: String,
+            per100g: Nutrition,
+            productId: Long? = null,
+            mealId: Long? = null,
+        ) = DiaryEntry(
+            date = date,
+            mealType = mealType,
+            productId = productId,
+            mealId = mealId,
+            name = name,
+            grams = grams,
+            kcal100 = per100g.kcal,
+            protein100 = per100g.protein,
+            fat100 = per100g.fat,
+            carbs100 = per100g.carbs,
+        )
+    }
 }
