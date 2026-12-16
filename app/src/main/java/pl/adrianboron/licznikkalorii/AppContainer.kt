@@ -3,6 +3,8 @@ package pl.adrianboron.licznikkalorii
 import android.content.Context
 import androidx.datastore.preferences.preferencesDataStore
 import pl.adrianboron.licznikkalorii.data.local.AppDatabase
+import pl.adrianboron.licznikkalorii.data.remote.OpenFoodFactsApi
+import pl.adrianboron.licznikkalorii.data.repository.BarcodeRepository
 import pl.adrianboron.licznikkalorii.data.repository.DiaryRepository
 import pl.adrianboron.licznikkalorii.data.repository.MealRepository
 import pl.adrianboron.licznikkalorii.data.repository.ProductRepository
@@ -20,4 +22,5 @@ class AppContainer(private val context: Context) {
         DiaryRepository(database.diaryDao(), database.productDao(), database.mealDao())
     }
     val profileRepository by lazy { ProfileRepository(context.profileDataStore) }
+    val barcodeRepository by lazy { BarcodeRepository(productRepository, OpenFoodFactsApi.create()) }
 }
