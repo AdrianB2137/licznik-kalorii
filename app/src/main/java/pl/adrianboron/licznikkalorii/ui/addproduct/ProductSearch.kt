@@ -9,6 +9,9 @@ enum class ProductFilter(val label: String) {
     RECENT("Ostatnie"),
     FAVORITES("Ulubione"),
     ALL("Wszystkie"),
+
+    /** Własne posiłki; nie ma ich przy wyborze składnika do posiłku. */
+    MEALS("Moje posiłki"),
 }
 
 /**
@@ -25,10 +28,14 @@ object ProductSearch {
         return Normalizer.normalize(lower, Normalizer.Form.NFD).replace(diacritics, "")
     }
 
-    fun matches(product: Product, query: String): Boolean {
+    fun matches(product: Product, query: String): Boolean =
+        matchesText(listOfNotNull(product.name, product.brand).joinToString(" "), query)
+
+    /** To samo dopasowanie dla dowolnego tekstu, np. nazwy posiłku. */
+    fun matchesText(text: String, query: String): Boolean {
         val words = normalize(query).split(' ').filter { it.isNotBlank() }
         if (words.isEmpty()) return true
-        val haystack = normalize(listOfNotNull(product.name, product.brand).joinToString(" "))
+        val haystack = normalize(text)
         return words.all { it in haystack }
     }
 
