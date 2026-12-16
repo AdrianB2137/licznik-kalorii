@@ -40,3 +40,6 @@ fun ScannerScreen(onBack: () -> Unit, onProductFound: (productId: Long) -> Unit)
 private fun ScannerScreenPreview() {
     LicznikKaloriiTheme { ScannerScreen(onBack = {}, onProductFound = {}) }
 }
+
+/** Identyfikator używany przez zaślepkę skanera, dopóki nie powstanie #8. */
+internal const val EXAMPLE_PRODUCT_ID = 1L
