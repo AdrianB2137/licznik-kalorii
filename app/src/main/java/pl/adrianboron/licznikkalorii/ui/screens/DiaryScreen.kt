@@ -72,6 +72,7 @@ import pl.adrianboron.licznikkalorii.data.local.entity.Product
 import pl.adrianboron.licznikkalorii.data.repository.DiaryDay
 import pl.adrianboron.licznikkalorii.data.repository.DiarySection
 import pl.adrianboron.licznikkalorii.domain.MealType
+import pl.adrianboron.licznikkalorii.ui.diary.AddedEntry
 import pl.adrianboron.licznikkalorii.ui.diary.DiaryFormat
 import pl.adrianboron.licznikkalorii.ui.diary.DiaryUiState
 import pl.adrianboron.licznikkalorii.ui.diary.DiaryViewModel
@@ -82,12 +83,21 @@ private const val MILLIS_PER_DAY = 24 * 60 * 60 * 1000L
 /** 1. Dziennik (ekran główny). */
 @Composable
 fun DiaryScreen(
-    onAddClick: () -> Unit,
+    onAddClick: (LocalDate) -> Unit,
     onSetGoalClick: () -> Unit,
+    addedEntry: AddedEntry? = null,
+    onAddedEntryShown: () -> Unit = {},
     viewModel: DiaryViewModel = viewModel(factory = DiaryViewModel.Factory),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(addedEntry) {
+        if (addedEntry != null) {
+            viewModel.showAdded(addedEntry)
+            onAddedEntryShown()
+        }
+    }
 
     LaunchedEffect(viewModel) {
         viewModel.messages.collect { message ->
@@ -107,7 +117,7 @@ fun DiaryScreen(
         onNextDay = viewModel::nextDay,
         onSelectDate = viewModel::selectDate,
         onDelete = viewModel::delete,
-        onAddClick = onAddClick,
+        onAddClick = { onAddClick(state.date) },
         onSetGoalClick = onSetGoalClick,
     )
 }

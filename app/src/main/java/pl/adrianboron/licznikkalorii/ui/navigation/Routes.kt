@@ -9,17 +9,20 @@ sealed interface Route {
     @Serializable
     data object Diary : Route
 
-    /** 2. Dodaj produkt. Przy [pickIngredient] = true ekran służy do wyboru składnika posiłku. */
+    /**
+     * 2. Dodaj produkt. Przy [pickIngredient] = true ekran służy do wyboru składnika posiłku.
+     * [epochDay] to dzień dziennika, do którego trafi produkt (`null` = dzisiaj).
+     */
     @Serializable
-    data class AddProduct(val pickIngredient: Boolean = false) : Route
+    data class AddProduct(val pickIngredient: Boolean = false, val epochDay: Long? = null) : Route
 
-    /** 3. Skaner kodu kreskowego. */
+    /** 3. Skaner kodu kreskowego. [epochDay] jak w [AddProduct]. */
     @Serializable
-    data object Scanner : Route
+    data class Scanner(val epochDay: Long? = null) : Route
 
-    /** 4. Szczegóły produktu. */
+    /** 4. Szczegóły produktu. [epochDay] to dzień dziennika (`null` = dzisiaj). */
     @Serializable
-    data class ProductDetails(val productId: Long) : Route
+    data class ProductDetails(val productId: Long, val epochDay: Long? = null) : Route
 
     /** 5. Moje posiłki. */
     @Serializable
