@@ -1,5 +1,7 @@
 # Licznik kalorii
 
+[![Android](https://github.com/AdrianB2137/licznik-kalorii/actions/workflows/android.yml/badge.svg)](https://github.com/AdrianB2137/licznik-kalorii/actions/workflows/android.yml)
+
 Aplikacja mobilna na Androida do liczenia kalorii. Pozwala skanować kody kreskowe produktów spożywczych, pobierać ich wartości odżywcze i tworzyć własne posiłki z kilku produktów.
 
 Projekt zaliczeniowy z przedmiotu **Aplikacje mobilne**.
