@@ -66,6 +66,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -207,6 +209,8 @@ internal fun AddProductContent(
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = onScanClick,
+                // Tekst FAB-a nie trafia do drzewa dostępności, więc TalkBack dostaje opis wprost.
+                modifier = Modifier.semantics { contentDescription = "Skanuj kod kreskowy" },
                 icon = { Icon(Icons.Filled.QrCodeScanner, contentDescription = null) },
                 text = { Text("Skanuj kod") },
             )
@@ -469,7 +473,8 @@ private fun ProductRow(
         supportingContent = { Text(product.summary(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
         trailingContent = {
             Row {
-                IconButton(onClick = onToggleFavorite) {
+                // Jawne 48 dp: dwa przyciski obok siebie inaczej ściskają się do 40 dp.
+                IconButton(onClick = onToggleFavorite, modifier = Modifier.size(48.dp)) {
                     if (product.isFavorite) {
                         Icon(Icons.Filled.Star, contentDescription = "Usuń z ulubionych", tint = MaterialTheme.colorScheme.primary)
                     } else {
@@ -477,7 +482,7 @@ private fun ProductRow(
                     }
                 }
                 if (onQuickAdd != null) {
-                    IconButton(onClick = onQuickAdd) {
+                    IconButton(onClick = onQuickAdd, modifier = Modifier.size(48.dp)) {
                         Icon(
                             Icons.Filled.AddCircle,
                             contentDescription = "Dodaj szybko: ${product.name}",
