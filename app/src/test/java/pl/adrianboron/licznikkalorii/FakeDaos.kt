@@ -108,6 +108,11 @@ internal class FakeDiaryDao : DiaryDao {
     override fun observeByDate(date: LocalDate): Flow<List<DiaryEntry>> =
         entries.map { list -> list.filter { it.date == date }.sortedBy { it.id } }
 
+    override suspend fun lastGramsOfProduct(productId: Long): Double? =
+        entries.value.filter { it.productId == productId }
+            .maxWithOrNull(compareBy<DiaryEntry> { it.date }.thenBy { it.id })
+            ?.grams
+
     override fun observeDailyTotals(from: LocalDate, to: LocalDate): Flow<List<DailyTotal>> =
         entries.map { list ->
             list.filter { !it.date.isBefore(from) && !it.date.isAfter(to) }

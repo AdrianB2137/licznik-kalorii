@@ -23,6 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AddCircle
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.QrCodeScanner
@@ -47,6 +48,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -70,6 +75,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 import pl.adrianboron.licznikkalorii.data.local.entity.MealWithIngredients
 import pl.adrianboron.licznikkalorii.data.local.entity.Product
 import pl.adrianboron.licznikkalorii.ui.addproduct.AddProductEvent
@@ -100,10 +106,21 @@ fun AddProductScreen(
     viewModel: AddProductViewModel = viewModel(factory = AddProductViewModel.Factory),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             when (event) {
+                is AddProductEvent.QuickAdded -> launch {
+                    // Kolejne „+” zastępuje poprzedni komunikat, zamiast czekać w kolejce.
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    val result = snackbarHostState.showSnackbar(
+                        message = event.message,
+                        actionLabel = "Cofnij",
+                        duration = SnackbarDuration.Short,
+                    )
+                    if (result == SnackbarResult.ActionPerformed) viewModel.undoQuickAdd(event.entryId)
+                }
                 // Nowy produkt od razu przechodzi dalej, jak kliknięty na liście.
                 is AddProductEvent.ProductCreated -> onProductClick(event.productId)
                 is AddProductEvent.MealAdded -> onAddedToDiary(event.added)
@@ -119,6 +136,8 @@ fun AddProductScreen(
         onFilterChange = viewModel::onFilterChange,
         onProductClick = { onProductClick(it.id) },
         onToggleFavorite = viewModel::toggleFavorite,
+        onQuickAdd = viewModel::quickAdd,
+        snackbarHostState = snackbarHostState,
         onScanClick = onScanClick,
         onCreateProduct = viewModel::createProduct,
         newProductPrefill = newProductPrefill,
@@ -154,6 +173,8 @@ internal fun AddProductContent(
     onFilterChange: (ProductFilter) -> Unit,
     onProductClick: (Product) -> Unit,
     onToggleFavorite: (Product) -> Unit,
+    onQuickAdd: ((Product) -> Unit)? = null,
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     onScanClick: () -> Unit,
     onCreateProduct: (NewProductForm) -> Boolean,
     newProductPrefill: NewProductForm? = null,
@@ -174,6 +195,7 @@ internal fun AddProductContent(
     }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             SearchField(
                 query = state.query,
@@ -235,6 +257,8 @@ internal fun AddProductContent(
                             product = product,
                             onClick = { onProductClick(product) },
                             onToggleFavorite = { onToggleFavorite(product) },
+                            // Przy wyborze składnika „+” nie ma sensu: nic nie trafia do dziennika.
+                            onQuickAdd = if (pickIngredient) null else onQuickAdd?.let { add -> { add(product) } },
                         )
                         HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                     }
@@ -434,16 +458,32 @@ private fun MealRow(meal: MealWithIngredients, onClick: () -> Unit) {
 }
 
 @Composable
-private fun ProductRow(product: Product, onClick: () -> Unit, onToggleFavorite: () -> Unit) {
+private fun ProductRow(
+    product: Product,
+    onClick: () -> Unit,
+    onToggleFavorite: () -> Unit,
+    onQuickAdd: (() -> Unit)? = null,
+) {
     ListItem(
         onClick = onClick,
         supportingContent = { Text(product.summary(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
         trailingContent = {
-            IconButton(onClick = onToggleFavorite) {
-                if (product.isFavorite) {
-                    Icon(Icons.Filled.Star, contentDescription = "Usuń z ulubionych", tint = MaterialTheme.colorScheme.primary)
-                } else {
-                    Icon(Icons.Outlined.StarOutline, contentDescription = "Dodaj do ulubionych")
+            Row {
+                IconButton(onClick = onToggleFavorite) {
+                    if (product.isFavorite) {
+                        Icon(Icons.Filled.Star, contentDescription = "Usuń z ulubionych", tint = MaterialTheme.colorScheme.primary)
+                    } else {
+                        Icon(Icons.Outlined.StarOutline, contentDescription = "Dodaj do ulubionych")
+                    }
+                }
+                if (onQuickAdd != null) {
+                    IconButton(onClick = onQuickAdd) {
+                        Icon(
+                            Icons.Filled.AddCircle,
+                            contentDescription = "Dodaj szybko: ${product.name}",
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
                 }
             }
         },

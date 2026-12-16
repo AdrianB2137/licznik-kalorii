@@ -24,6 +24,10 @@ interface DiaryDao {
     @Query("SELECT * FROM diary_entries WHERE date = :date ORDER BY id")
     fun observeByDate(date: LocalDate): Flow<List<DiaryEntry>>
 
+    /** Gramatura ostatniego wpisu produktu (najpóźniejszy dzień, potem najnowszy wpis). */
+    @Query("SELECT grams FROM diary_entries WHERE productId = :productId ORDER BY date DESC, id DESC LIMIT 1")
+    suspend fun lastGramsOfProduct(productId: Long): Double?
+
     /** Suma kcal i makroskładników dla każdego dnia z wpisami w zakresie [from]..[to]. */
     @Query(
         """
