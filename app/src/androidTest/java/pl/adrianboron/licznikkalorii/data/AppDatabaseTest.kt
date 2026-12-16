@@ -180,4 +180,20 @@ class AppDatabaseTest {
         diary.restore(entry)
         assertEquals(listOf(entry), diary.observeDay(today).first().sections.flatMap { it.entries })
     }
+
+    @Test
+    fun editedEntryMovesToOtherMealAndKeepsSnapshotAfterProductChange() = runTest {
+        val milk = products.save(product("Mleko 2%", 50.0, barcode = "5900000000003"))
+        diary.addProduct(today, MealType.BREAKFAST, milk, 200.0)
+        products.save(product("Mleko 3,2%", 60.0, barcode = "5900000000003"))
+        val entry = diary.observeDay(today).first().sections.flatMap { it.entries }.single()
+
+        diary.update(entry.withGrams(300.0).copy(mealType = MealType.SNACK))
+
+        val day = diary.observeDay(today).first()
+        val snack = day.sections.single { it.mealType == MealType.SNACK }.entries.single()
+        assertEquals("Mleko 2%", snack.name)
+        assertEquals(150.0, snack.nutrition.kcal, 1e-9)
+        assertEquals(emptyList<Any>(), day.sections.single { it.mealType == MealType.BREAKFAST }.entries)
+    }
 }
