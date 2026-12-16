@@ -1,0 +1,8 @@
+* text=auto
+
+# Skrypt Gradle dla Linuksa i macOS musi mieć końce linii LF, a dla Windowsa CRLF.
+gradlew text eol=lf
+*.bat text eol=crlf
+
+*.jar binary
+*.png binary

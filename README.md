@@ -88,7 +88,7 @@ Dane profilu (waga, wzrost, wiek, płeć, aktywność, cel kcal) są w DataStore
 
 - [x] Temat projektu
 - [x] Wireframe'y ekranów
-- [ ] Szkielet projektu (Compose, nawigacja, Navigation bar)
+- [x] Szkielet projektu (Compose, nawigacja, Navigation bar)
 - [ ] Baza Room i repozytoria
 - [ ] Ekran dziennika
 - [ ] Wyszukiwanie i szczegóły produktu

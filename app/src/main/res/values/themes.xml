@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Motyw okna przed załadowaniem Compose. Kolory i typografię ustawia LicznikKaloriiTheme. -->
+    <style name="Theme.LicznikKalorii" parent="android:Theme.Material.Light.NoActionBar" />
+</resources>
