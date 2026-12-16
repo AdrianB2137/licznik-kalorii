@@ -28,6 +28,10 @@ interface MealDao {
     @Query("UPDATE meals SET isDeleted = 1 WHERE id = :id")
     suspend fun markDeleted(id: Long)
 
+    /** Cofa [markDeleted]. */
+    @Query("UPDATE meals SET isDeleted = 0 WHERE id = :id")
+    suspend fun restore(id: Long)
+
     /**
      * Zapisuje nowy posiłek (gdy `meal.id == 0`) albo zmienia istniejący,
      * zastępując wszystkie jego składniki. Zwraca id posiłku.
