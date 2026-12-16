@@ -8,14 +8,25 @@ import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 import pl.adrianboron.licznikkalorii.data.local.entity.DiaryEntry
 import pl.adrianboron.licznikkalorii.domain.DailyTotal
+import pl.adrianboron.licznikkalorii.domain.MealType
 
 @Dao
 interface DiaryDao {
     @Insert
     suspend fun insert(entry: DiaryEntry): Long
 
+    @Insert
+    suspend fun insertAll(entries: List<DiaryEntry>): List<Long>
+
     @Update
     suspend fun update(entry: DiaryEntry)
+
+    @Query("DELETE FROM diary_entries WHERE id IN (:ids)")
+    suspend fun deleteByIds(ids: List<Long>)
+
+    /** Wpisy jednej pory posiłku z danego dnia, w kolejności dodania. */
+    @Query("SELECT * FROM diary_entries WHERE date = :date AND mealType = :mealType ORDER BY id")
+    suspend fun getByDateAndMeal(date: LocalDate, mealType: MealType): List<DiaryEntry>
 
     @Query("DELETE FROM diary_entries WHERE id = :id")
     suspend fun delete(id: Long)

@@ -229,4 +229,26 @@ class AppDatabaseTest {
         val entry = diary.observeDay(today).first().sections.single { it.mealType == MealType.SNACK }.entries.first()
         assertEquals(id, entry.id)
     }
+
+    @Test
+    fun copyMealCopiesEntriesOfOneMealAndCanBeUndone() = runTest {
+        val oats = products.save(product("Płatki", 370.0))
+        val milk = products.save(product("Mleko", 50.0))
+        val yesterday = today.minusDays(1)
+        diary.addProduct(yesterday, MealType.BREAKFAST, oats, 60.0)
+        diary.addProduct(yesterday, MealType.BREAKFAST, milk, 200.0)
+        diary.addProduct(yesterday, MealType.LUNCH, milk, 100.0)
+
+        val ids = diary.copyMeal(from = yesterday, to = today, mealType = MealType.BREAKFAST)
+
+        val breakfast = diary.observeDay(today).first().sections.single { it.mealType == MealType.BREAKFAST }
+        assertEquals(listOf("Płatki", "Mleko"), breakfast.entries.map { it.name })
+        assertEquals(listOf(60.0, 200.0), breakfast.entries.map { it.grams })
+        assertEquals(ids, breakfast.entries.map { it.id })
+        assertEquals(emptyList<Long>(), diary.copyMeal(from = yesterday, to = today, mealType = MealType.SNACK))
+
+        diary.deleteAll(ids)
+        assertEquals(0.0, diary.observeDay(today).first().total.kcal, 1e-9)
+        assertEquals(3, diary.observeDay(yesterday).first().sections.sumOf { it.entries.size })
+    }
 }

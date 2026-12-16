@@ -4,6 +4,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
+import pl.adrianboron.licznikkalorii.domain.MealType
 
 /** Teksty ekranu Dziennik. */
 object DiaryFormat {
@@ -36,4 +37,22 @@ object DiaryFormat {
     }
 
     fun kcal(value: Double): String = "${value.roundToInt()} kcal"
+
+    /** „Skopiowano 1 pozycję”, „2 pozycje”, „5 pozycji”, „22 pozycje”. */
+    fun copied(count: Int): String {
+        val lastTwo = count % 100
+        val last = count % 10
+        val noun = when {
+            count == 1 -> "pozycję"
+            last in 2..4 && lastTwo !in 12..14 -> "pozycje"
+            else -> "pozycji"
+        }
+        return "Skopiowano $count $noun"
+    }
+
+    /** „Wczoraj (15 gru) w sekcji Śniadanie nie było wpisów.” */
+    fun nothingToCopy(mealType: MealType, previous: LocalDate, today: LocalDate): String {
+        val day = dateTitle(previous, today).replace(", ", " (") + ")"
+        return "$day w sekcji ${mealType.label} nie było wpisów."
+    }
 }

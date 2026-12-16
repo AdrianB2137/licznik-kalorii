@@ -20,12 +20,16 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -119,6 +123,7 @@ fun DiaryScreen(
         onSelectDate = viewModel::selectDate,
         onDelete = viewModel::delete,
         onEntryClick = viewModel::startEdit,
+        onCopyFromPreviousDay = viewModel::copyFromPreviousDay,
         onAddClick = { onAddClick(state.date) },
         onSetGoalClick = onSetGoalClick,
     )
@@ -149,6 +154,7 @@ internal fun DiaryContent(
     onEntryClick: (DiaryEntry) -> Unit,
     onAddClick: () -> Unit,
     onSetGoalClick: () -> Unit,
+    onCopyFromPreviousDay: (MealType) -> Unit = {},
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     var showDatePicker by remember { mutableStateOf(false) }
@@ -190,7 +196,7 @@ internal fun DiaryContent(
                 SummaryCard(state = state, onSetGoalClick = onSetGoalClick)
                 Spacer(Modifier.height(8.dp))
             }
-            state.day.sections.forEach { section -> diarySection(section, onDelete, onEntryClick) }
+            state.day.sections.forEach { section -> diarySection(section, onDelete, onEntryClick, onCopyFromPreviousDay) }
             if (!state.isLoading && state.isEmpty) {
                 item(key = "hint") {
                     Text(
@@ -304,19 +310,20 @@ private fun LazyListScope.diarySection(
     section: DiarySection,
     onDelete: (DiaryEntry) -> Unit,
     onEntryClick: (DiaryEntry) -> Unit,
+    onCopyFromPreviousDay: (MealType) -> Unit,
 ) {
     item(key = "header-${section.mealType}") {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 4.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(section.mealType.label, style = MaterialTheme.typography.titleMedium)
+            Text(section.mealType.label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             Text(
                 DiaryFormat.kcal(section.total.kcal),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            SectionMenu(section.mealType, onCopyFromPreviousDay)
         }
     }
     if (section.entries.isEmpty()) {
@@ -333,6 +340,27 @@ private fun LazyListScope.diarySection(
         items(section.entries, key = { "entry-${it.id}" }) { entry ->
             DiaryEntryRow(entry = entry, onClick = { onEntryClick(entry) }, onDelete = { onDelete(entry) })
             HorizontalDivider()
+        }
+    }
+}
+
+/** Menu ⋮ przy porze posiłku. */
+@Composable
+private fun SectionMenu(mealType: MealType, onCopyFromPreviousDay: (MealType) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { expanded = true }) {
+            Icon(Icons.Filled.MoreVert, contentDescription = "Więcej: ${mealType.label}")
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(
+                text = { Text("Kopiuj z poprzedniego dnia") },
+                leadingIcon = { Icon(Icons.Outlined.ContentCopy, contentDescription = null) },
+                onClick = {
+                    expanded = false
+                    onCopyFromPreviousDay(mealType)
+                },
+            )
         }
     }
 }
