@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -27,6 +28,8 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.TravelExplore
+import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.RestaurantMenu
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.AlertDialog
@@ -37,6 +40,7 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -72,6 +76,7 @@ import pl.adrianboron.licznikkalorii.ui.addproduct.AddProductEvent
 import pl.adrianboron.licznikkalorii.ui.addproduct.AddProductUiState
 import pl.adrianboron.licznikkalorii.ui.addproduct.AddProductViewModel
 import pl.adrianboron.licznikkalorii.ui.addproduct.NewProductForm
+import pl.adrianboron.licznikkalorii.ui.addproduct.OnlineState
 import pl.adrianboron.licznikkalorii.ui.addproduct.ProductFilter
 import pl.adrianboron.licznikkalorii.ui.components.PortionDialog
 import pl.adrianboron.licznikkalorii.ui.details.AddedToDiary
@@ -119,6 +124,8 @@ fun AddProductScreen(
         newProductPrefill = newProductPrefill,
         onPrefillShown = onPrefillShown,
         onMealClick = viewModel::startAddMeal,
+        onSearchOnline = viewModel::searchOnline,
+        onOnlineProductClick = viewModel::pickOnline,
     )
 
     state.mealForm?.let { form ->
@@ -152,6 +159,8 @@ internal fun AddProductContent(
     newProductPrefill: NewProductForm? = null,
     onPrefillShown: () -> Unit = {},
     onMealClick: (MealWithIngredients) -> Unit = {},
+    onSearchOnline: () -> Unit = {},
+    onOnlineProductClick: (Product) -> Unit = {},
 ) {
     // null = okno zamknięte; inaczej początkowe wartości (z wyszukiwarki albo skanera).
     var newProduct by remember { mutableStateOf<NewProductForm?>(null) }
@@ -230,6 +239,9 @@ internal fun AddProductContent(
                         HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                     }
                 }
+            }
+            if (state.isSearching) {
+                onlineItems(state, onSearchOnline, onOnlineProductClick)
             }
             if (!state.showsMealsOnly) item(key = "new-product") {
                 OutlinedButton(
@@ -318,6 +330,81 @@ private fun FilterChips(selected: ProductFilter, onSelect: (ProductFilter) -> Un
                 },
             )
         }
+    }
+}
+
+/** Sekcja Open Food Facts pod wynikami z telefonu. */
+private fun LazyListScope.onlineItems(
+    state: AddProductUiState,
+    onSearchOnline: () -> Unit,
+    onProductClick: (Product) -> Unit,
+) {
+    val query = state.query.trim()
+    when (val online = state.online) {
+        OnlineState.Off -> if (state.canSearchOnline) item(key = "online-search") {
+            OutlinedButton(onClick = onSearchOnline, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)) {
+                Icon(Icons.Filled.TravelExplore, contentDescription = null)
+                Text(
+                    "Szukaj „$query” w Open Food Facts",
+                    modifier = Modifier.padding(start = 8.dp),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        OnlineState.Loading -> item(key = "online-loading") {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Szukam w Open Food Facts…", style = MaterialTheme.typography.bodyMedium)
+                LinearProgressIndicator(Modifier.fillMaxWidth())
+            }
+        }
+        is OnlineState.Results -> {
+            item(key = "online-header") { SubHeader("Z Open Food Facts") }
+            if (state.isSavingOnline) item(key = "online-saving") {
+                LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+            }
+            if (online.products.isEmpty()) {
+                item(key = "online-empty") {
+                    OnlineMessage("Open Food Facts nie zna „$query”. Spróbuj innej nazwy albo dodaj produkt sam.")
+                }
+            }
+            items(online.products, key = { "off-${it.barcode}" }) { product ->
+                OnlineProductRow(product, enabled = !state.isSavingOnline, onClick = { onProductClick(product) })
+                HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+            }
+        }
+        OnlineState.NoInternet -> item(key = "online-error") {
+            OnlineMessage("Brak połączenia z internetem. Sprawdź sieć i spróbuj ponownie.", onRetry = onSearchOnline)
+        }
+        is OnlineState.Error -> item(key = "online-error") {
+            OnlineMessage("Nie udało się przeszukać Open Food Facts: ${online.message}. Spróbuj za chwilę.", onRetry = onSearchOnline)
+        }
+    }
+}
+
+@Composable
+private fun OnlineMessage(text: String, onRetry: (() -> Unit)? = null) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (onRetry != null) {
+            TextButton(onClick = onRetry) { Text("Spróbuj ponownie") }
+        }
+    }
+}
+
+/** Wynik z Open Food Facts: jeszcze nie w telefonie, więc bez gwiazdki. */
+@Composable
+private fun OnlineProductRow(product: Product, enabled: Boolean, onClick: () -> Unit) {
+    ListItem(
+        onClick = onClick,
+        enabled = enabled,
+        leadingContent = {
+            Icon(Icons.Outlined.CloudDownload, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        },
+        supportingContent = { Text(product.summary(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.background),
+    ) {
+        Text(product.name, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 

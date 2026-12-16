@@ -7,6 +7,7 @@ import pl.adrianboron.licznikkalorii.data.remote.OpenFoodFactsApi
 import pl.adrianboron.licznikkalorii.data.repository.BarcodeRepository
 import pl.adrianboron.licznikkalorii.data.repository.DiaryRepository
 import pl.adrianboron.licznikkalorii.data.repository.MealRepository
+import pl.adrianboron.licznikkalorii.data.repository.OnlineSearchRepository
 import pl.adrianboron.licznikkalorii.data.repository.ProductRepository
 import pl.adrianboron.licznikkalorii.data.repository.ProfileRepository
 
@@ -22,5 +23,7 @@ class AppContainer(private val context: Context) {
         DiaryRepository(database.diaryDao(), database.productDao(), database.mealDao())
     }
     val profileRepository by lazy { ProfileRepository(context.profileDataStore) }
-    val barcodeRepository by lazy { BarcodeRepository(productRepository, OpenFoodFactsApi.create()) }
+    private val openFoodFacts by lazy { OpenFoodFactsApi.create() }
+    val barcodeRepository by lazy { BarcodeRepository(productRepository, openFoodFacts) }
+    val onlineSearchRepository by lazy { OnlineSearchRepository(productRepository, openFoodFacts) }
 }
