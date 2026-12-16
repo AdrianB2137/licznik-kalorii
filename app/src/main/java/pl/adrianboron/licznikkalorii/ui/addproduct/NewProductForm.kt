@@ -2,8 +2,12 @@ package pl.adrianboron.licznikkalorii.ui.addproduct
 
 import pl.adrianboron.licznikkalorii.data.local.entity.Product
 
-/** Formularz ręcznego dodania produktu. Wartości są na 100 g. */
+/**
+ * Formularz ręcznego dodania produktu. Wartości są na 100 g. [barcode] jest
+ * wypełniony, gdy produkt dodajemy po nieudanym skanowaniu.
+ */
 data class NewProductForm(
+    val barcode: String = "",
     val name: String = "",
     val brand: String = "",
     val kcal: String = "",
@@ -36,6 +40,7 @@ data class NewProductForm(
     fun toProduct(): Product? {
         if (!isValid) return null
         return Product(
+            barcode = barcode.ifBlank { null },
             name = name.trim(),
             brand = brand.trim().ifEmpty { null },
             kcal100 = kcalValue!!,

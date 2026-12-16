@@ -83,6 +83,8 @@ fun AddProductScreen(
     onBack: () -> Unit,
     onScanClick: () -> Unit,
     onProductClick: (productId: Long) -> Unit,
+    newProductPrefill: NewProductForm? = null,
+    onPrefillShown: () -> Unit = {},
     viewModel: AddProductViewModel = viewModel(factory = AddProductViewModel.Factory),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -106,6 +108,8 @@ fun AddProductScreen(
         onToggleFavorite = viewModel::toggleFavorite,
         onScanClick = onScanClick,
         onCreateProduct = viewModel::createProduct,
+        newProductPrefill = newProductPrefill,
+        onPrefillShown = onPrefillShown,
     )
 }
 
@@ -120,9 +124,19 @@ internal fun AddProductContent(
     onToggleFavorite: (Product) -> Unit,
     onScanClick: () -> Unit,
     onCreateProduct: (NewProductForm) -> Boolean,
+    newProductPrefill: NewProductForm? = null,
+    onPrefillShown: () -> Unit = {},
 ) {
-    // null = okno zamknięte; tekst = nazwa podpowiedziana z wyszukiwarki.
-    var newProductName by remember { mutableStateOf<String?>(null) }
+    // null = okno zamknięte; inaczej początkowe wartości (z wyszukiwarki albo skanera).
+    var newProduct by remember { mutableStateOf<NewProductForm?>(null) }
+
+    // Skaner nie znalazł produktu: od razu otwieramy formularz z jego kodem.
+    LaunchedEffect(newProductPrefill) {
+        if (newProductPrefill != null) {
+            newProduct = newProductPrefill
+            onPrefillShown()
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -183,7 +197,7 @@ internal fun AddProductContent(
             }
             item(key = "new-product") {
                 OutlinedButton(
-                    onClick = { newProductName = state.query.trim() },
+                    onClick = { newProduct = NewProductForm(name = state.query.trim()) },
                     modifier = Modifier.padding(16.dp),
                 ) {
                     Icon(Icons.Filled.Add, contentDescription = null)
@@ -198,13 +212,13 @@ internal fun AddProductContent(
         }
     }
 
-    newProductName?.let { initialName ->
+    newProduct?.let { initial ->
         NewProductDialog(
-            initialName = initialName,
-            onDismiss = { newProductName = null },
+            initial = initial,
+            onDismiss = { newProduct = null },
             onSave = { form ->
                 val saved = onCreateProduct(form)
-                if (saved) newProductName = null
+                if (saved) newProduct = null
                 saved
             },
         )
@@ -296,8 +310,8 @@ private fun Product.summary(): String =
     listOfNotNull(brand?.takeIf { it.isNotBlank() }, "${kcal100.roundToInt()} kcal / 100 g").joinToString(" • ")
 
 @Composable
-private fun NewProductDialog(initialName: String, onDismiss: () -> Unit, onSave: (NewProductForm) -> Boolean) {
-    var form by remember { mutableStateOf(NewProductForm(name = initialName)) }
+private fun NewProductDialog(initial: NewProductForm, onDismiss: () -> Unit, onSave: (NewProductForm) -> Boolean) {
+    var form by remember { mutableStateOf(initial) }
     var showErrors by remember { mutableStateOf(false) }
     fun errorOf(message: String?) = message.takeIf { showErrors }
 
@@ -309,6 +323,13 @@ private fun NewProductDialog(initialName: String, onDismiss: () -> Unit, onSave:
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                if (form.barcode.isNotBlank()) {
+                    Text(
+                        "Kod EAN: ${form.barcode}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 FormField("Nazwa", form.name, { form = form.copy(name = it) }, errorOf(form.nameError), text = true)
                 FormField("Marka (opcjonalnie)", form.brand, { form = form.copy(brand = it) }, null, text = true)
                 Text(
