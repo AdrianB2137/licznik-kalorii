@@ -72,6 +72,7 @@ import pl.adrianboron.licznikkalorii.data.local.entity.Product
 import pl.adrianboron.licznikkalorii.data.repository.DiaryDay
 import pl.adrianboron.licznikkalorii.data.repository.DiarySection
 import pl.adrianboron.licznikkalorii.domain.MealType
+import pl.adrianboron.licznikkalorii.ui.components.PortionDialog
 import pl.adrianboron.licznikkalorii.ui.diary.AddedEntry
 import pl.adrianboron.licznikkalorii.ui.diary.DiaryFormat
 import pl.adrianboron.licznikkalorii.ui.diary.DiaryUiState
@@ -117,9 +118,24 @@ fun DiaryScreen(
         onNextDay = viewModel::nextDay,
         onSelectDate = viewModel::selectDate,
         onDelete = viewModel::delete,
+        onEntryClick = viewModel::startEdit,
         onAddClick = { onAddClick(state.date) },
         onSetGoalClick = onSetGoalClick,
     )
+
+    state.edit?.let { edit ->
+        PortionDialog(
+            title = edit.entry.name,
+            portion = edit.portion,
+            onPortionChange = viewModel::onEditGramsChange,
+            mealType = edit.mealType,
+            onMealTypeChange = viewModel::onEditMealTypeChange,
+            nutrition = edit.nutrition,
+            confirmLabel = "Zapisz",
+            onConfirm = viewModel::confirmEdit,
+            onDismiss = viewModel::cancelEdit,
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -130,6 +146,7 @@ internal fun DiaryContent(
     onNextDay: () -> Unit,
     onSelectDate: (LocalDate) -> Unit,
     onDelete: (DiaryEntry) -> Unit,
+    onEntryClick: (DiaryEntry) -> Unit,
     onAddClick: () -> Unit,
     onSetGoalClick: () -> Unit,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
@@ -173,7 +190,7 @@ internal fun DiaryContent(
                 SummaryCard(state = state, onSetGoalClick = onSetGoalClick)
                 Spacer(Modifier.height(8.dp))
             }
-            state.day.sections.forEach { section -> diarySection(section, onDelete) }
+            state.day.sections.forEach { section -> diarySection(section, onDelete, onEntryClick) }
             if (!state.isLoading && state.isEmpty) {
                 item(key = "hint") {
                     Text(
@@ -283,7 +300,11 @@ private fun MacroBar(label: String, eaten: Double, goal: Int?) {
     }
 }
 
-private fun LazyListScope.diarySection(section: DiarySection, onDelete: (DiaryEntry) -> Unit) {
+private fun LazyListScope.diarySection(
+    section: DiarySection,
+    onDelete: (DiaryEntry) -> Unit,
+    onEntryClick: (DiaryEntry) -> Unit,
+) {
     item(key = "header-${section.mealType}") {
         Row(
             modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 4.dp),
@@ -310,7 +331,7 @@ private fun LazyListScope.diarySection(section: DiarySection, onDelete: (DiaryEn
         }
     } else {
         items(section.entries, key = { "entry-${it.id}" }) { entry ->
-            DiaryEntryRow(entry = entry, onDelete = { onDelete(entry) })
+            DiaryEntryRow(entry = entry, onClick = { onEntryClick(entry) }, onDelete = { onDelete(entry) })
             HorizontalDivider()
         }
     }
@@ -318,7 +339,7 @@ private fun LazyListScope.diarySection(section: DiarySection, onDelete: (DiaryEn
 
 /** Wpis w dzienniku. Przesunięcie w lewo usuwa go (z możliwością cofnięcia). */
 @Composable
-private fun DiaryEntryRow(entry: DiaryEntry, onDelete: () -> Unit) {
+private fun DiaryEntryRow(entry: DiaryEntry, onClick: () -> Unit, onDelete: () -> Unit) {
     // Zwykłe remember zamiast rememberSwipeToDismissBoxState (rememberSaveable): lista
     // zapamiętuje stan po kluczu wpisu, więc po „Cofnij” przywrócony wiersz byłby
     // od razu znowu w stanie „usunięty” i znikałby drugi raz.
@@ -348,6 +369,7 @@ private fun DiaryEntryRow(entry: DiaryEntry, onDelete: () -> Unit) {
         },
     ) {
         ListItem(
+            onClick = onClick,
             supportingContent = { Text(DiaryFormat.grams(entry.grams)) },
             trailingContent = {
                 Text(DiaryFormat.kcal(entry.nutrition.kcal), style = MaterialTheme.typography.labelLarge)
@@ -397,6 +419,7 @@ private fun DiaryScreenPreview() {
             onNextDay = {},
             onSelectDate = {},
             onDelete = {},
+            onEntryClick = {},
             onAddClick = {},
             onSetGoalClick = {},
         )

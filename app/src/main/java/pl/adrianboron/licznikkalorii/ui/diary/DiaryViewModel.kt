@@ -24,6 +24,10 @@ import pl.adrianboron.licznikkalorii.data.repository.DiaryDay
 import pl.adrianboron.licznikkalorii.data.repository.DiaryRepository
 import pl.adrianboron.licznikkalorii.data.repository.ProfileRepository
 import pl.adrianboron.licznikkalorii.domain.MacroGoals
+import pl.adrianboron.licznikkalorii.domain.MealType
+import pl.adrianboron.licznikkalorii.domain.Nutrition
+import pl.adrianboron.licznikkalorii.ui.details.PortionForm
+import pl.adrianboron.licznikkalorii.ui.meals.MealsFormat
 
 data class DiaryUiState(
     val date: LocalDate,
@@ -32,11 +36,28 @@ data class DiaryUiState(
     /** `null`, dopóki użytkownik nie uzupełni profilu. */
     val goalKcal: Int? = null,
     val isLoading: Boolean = true,
+    /** Otwarte okno edycji wpisu. */
+    val edit: EntryEdit? = null,
 ) {
     val title: String get() = DiaryFormat.dateTitle(date, today)
     val macroGoals: MacroGoals? get() = goalKcal?.let(MacroGoals::forGoal)
     val eatenKcal: Double get() = day.total.kcal
     val isEmpty: Boolean get() = day.sections.all { it.entries.isEmpty() }
+}
+
+/**
+ * Edycja wpisu: nowa gramatura i pora posiłku. Wartości na 100 g zostają z
+ * wpisu (zapamiętane przy dodaniu), więc późniejsza zmiana produktu nie ma wpływu.
+ */
+data class EntryEdit(val entry: DiaryEntry, val portion: PortionForm, val mealType: MealType) {
+    val nutrition: Nutrition? get() = portion.gramsValue?.let { entry.withGrams(it).nutrition }
+
+    /** Zmieniony wpis albo `null`, gdy ilość jest błędna. */
+    fun edited(): DiaryEntry? = portion.gramsValue?.let { entry.withGrams(it).copy(mealType = mealType) }
+
+    companion object {
+        fun of(entry: DiaryEntry) = EntryEdit(entry, PortionForm(MealsFormat.gramsInput(entry.grams)), entry.mealType)
+    }
 }
 
 /** Wpis dodany na innym ekranie, o którym dziennik ma powiedzieć. */
@@ -52,17 +73,20 @@ class DiaryViewModel(
     private val clock: () -> LocalDate = LocalDate::now,
 ) : ViewModel() {
     private val selectedDate = MutableStateFlow(clock())
+    private val edit = MutableStateFlow<EntryEdit?>(null)
 
     val state: StateFlow<DiaryUiState> = combine(
         selectedDate.flatMapLatest { diary.observeDay(it) },
         profiles.profile,
-    ) { day, profile ->
+        edit,
+    ) { day, profile, edit ->
         DiaryUiState(
             date = day.date,
             today = clock(),
             day = day,
             goalKcal = profile?.dailyGoalKcal,
             isLoading = false,
+            edit = edit,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -84,6 +108,37 @@ class DiaryViewModel(
             _messages.send(
                 DiaryMessage("Dodano: ${added.name}") {
                     viewModelScope.launch { diary.delete(added.id) }
+                },
+            )
+        }
+    }
+
+    fun startEdit(entry: DiaryEntry) {
+        edit.value = EntryEdit.of(entry)
+    }
+
+    fun onEditGramsChange(grams: String) = edit.update { it?.copy(portion = PortionForm(grams)) }
+
+    fun onEditMealTypeChange(type: MealType) = edit.update { it?.copy(mealType = type) }
+
+    fun cancelEdit() {
+        edit.value = null
+    }
+
+    fun confirmEdit() {
+        val current = edit.value ?: return
+        val updated = current.edited()
+        if (updated == null) {
+            edit.value = current.copy(portion = current.portion.copy(showError = true))
+            return
+        }
+        edit.value = null
+        if (updated == current.entry) return
+        viewModelScope.launch {
+            diary.update(updated)
+            _messages.send(
+                DiaryMessage("Zmieniono: ${updated.name}") {
+                    viewModelScope.launch { diary.update(current.entry) }
                 },
             )
         }

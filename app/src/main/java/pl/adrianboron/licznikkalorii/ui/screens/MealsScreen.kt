@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MoreVert
@@ -29,11 +28,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -50,7 +46,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -62,6 +57,7 @@ import pl.adrianboron.licznikkalorii.data.local.entity.MealIngredient
 import pl.adrianboron.licznikkalorii.data.local.entity.MealWithIngredients
 import pl.adrianboron.licznikkalorii.data.local.entity.Product
 import pl.adrianboron.licznikkalorii.domain.MealType
+import pl.adrianboron.licznikkalorii.ui.components.PortionDialog
 import pl.adrianboron.licznikkalorii.ui.diary.DiaryFormat
 import pl.adrianboron.licznikkalorii.ui.meals.AddMealForm
 import pl.adrianboron.licznikkalorii.ui.meals.MealsFormat
@@ -255,46 +251,18 @@ private fun AddMealDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(form.meal.meal.name) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(
-                    value = form.portion.grams,
-                    onValueChange = { text -> onPortionChange(text.filter { it.isDigit() || it == ',' || it == '.' }.take(6)) },
-                    label = { Text("Porcja") },
-                    suffix = { Text("g") },
-                    isError = form.portion.visibleError != null,
-                    supportingText = {
-                        Text(form.portion.visibleError ?: "Cały posiłek to ${DiaryFormat.grams(form.meal.totalGrams)}")
-                    },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    MealType.entries.forEachIndexed { index, type ->
-                        SegmentedButton(
-                            selected = type == form.mealType,
-                            onClick = { onMealTypeChange(type) },
-                            shape = SegmentedButtonDefaults.itemShape(index, MealType.entries.size),
-                            icon = {},
-                            label = { Text(type.shortLabel, maxLines = 1, style = MaterialTheme.typography.labelMedium) },
-                        )
-                    }
-                }
-                form.nutrition?.let {
-                    Text(
-                        "Razem: ${DiaryFormat.kcal(it.kcal)} • ${MealsFormat.macros(it)}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = onConfirm) { Text("Dodaj do dziennika") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Anuluj") } },
+    PortionDialog(
+        title = form.meal.meal.name,
+        portion = form.portion,
+        onPortionChange = onPortionChange,
+        mealType = form.mealType,
+        onMealTypeChange = onMealTypeChange,
+        nutrition = form.nutrition,
+        confirmLabel = "Dodaj do dziennika",
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+        label = "Porcja",
+        hint = "Cały posiłek to ${DiaryFormat.grams(form.meal.totalGrams)}",
     )
 }
 
