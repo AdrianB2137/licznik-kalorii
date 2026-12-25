@@ -59,6 +59,8 @@ android {
 
     buildFeatures {
         compose = true
+        // Wersja aplikacji w nagłówku User-Agent.
+        buildConfig = true
     }
 }
 

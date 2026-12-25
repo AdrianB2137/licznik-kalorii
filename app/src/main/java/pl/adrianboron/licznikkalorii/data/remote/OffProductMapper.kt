@@ -17,6 +17,7 @@ sealed interface OffMapping {
 
 object OffProductMapper {
     private const val KJ_PER_KCAL = 4.184
+    private val LANGUAGE_PREFIX = Regex("^[a-z]{2}:")
 
     fun map(barcode: String, off: OffProduct): OffMapping {
         val name = listOf(off.productNamePl, off.productName, off.genericName)
@@ -49,15 +50,27 @@ object OffProductMapper {
      * bez powtórzeń tego samego kodu.
      */
     fun mapSearch(response: OffSearchResponse): List<Product> =
-        response.products
-            .mapNotNull { off ->
-                val barcode = off.code?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
-                if (listOf(off.productNamePl, off.productName, off.genericName).all { it.isNullOrBlank() }) {
+        response.hits
+            .mapNotNull { hit ->
+                val barcode = hit.code?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+                if (listOf(hit.productNamePl, hit.productName, hit.genericName).all { it.isNullOrBlank() }) {
                     return@mapNotNull null
                 }
-                (map(barcode, off) as? OffMapping.Success)?.product
+                (map(barcode, hit.toProduct()) as? OffMapping.Success)?.product
             }
             .distinctBy { it.barcode }
+
+    private fun OffSearchHit.toProduct() = OffProduct(
+        productName = productName,
+        productNamePl = productNamePl,
+        genericName = genericName,
+        brands = brands?.firstNotNullOfOrNull(::brandName),
+        nutriments = nutriments,
+    )
+
+    /** „xx:bakoma” -> „Bakoma”. */
+    private fun brandName(raw: String): String? =
+        raw.replace(LANGUAGE_PREFIX, "").trim().replaceFirstChar(Char::uppercaseChar).ifEmpty { null }
 
     /** Kalorie na 100 g; gdy jest tylko energia w kJ, przeliczamy ją na kcal. */
     private fun JsonObject.kcal100g(): Double? {

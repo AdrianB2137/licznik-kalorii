@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.preferences.preferencesDataStore
 import pl.adrianboron.licznikkalorii.data.local.AppDatabase
 import pl.adrianboron.licznikkalorii.data.remote.OpenFoodFactsApi
+import pl.adrianboron.licznikkalorii.data.remote.OpenFoodFactsSearchApi
 import pl.adrianboron.licznikkalorii.data.repository.BarcodeRepository
 import pl.adrianboron.licznikkalorii.data.repository.DiaryRepository
 import pl.adrianboron.licznikkalorii.data.repository.MealRepository
@@ -25,5 +26,5 @@ class AppContainer(private val context: Context) {
     val profileRepository by lazy { ProfileRepository(context.profileDataStore) }
     private val openFoodFacts by lazy { OpenFoodFactsApi.create() }
     val barcodeRepository by lazy { BarcodeRepository(productRepository, openFoodFacts) }
-    val onlineSearchRepository by lazy { OnlineSearchRepository(productRepository, openFoodFacts) }
+    val onlineSearchRepository by lazy { OnlineSearchRepository(productRepository, OpenFoodFactsSearchApi.create()) }
 }

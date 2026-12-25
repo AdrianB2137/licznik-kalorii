@@ -96,6 +96,12 @@ Navigation bar: 1 Dziennik • 5 Posiłki • 8 Statystyki • 7 Profil
 GET https://world.openfoodfacts.org/api/v2/product/{kod_ean}.json
 ```
 
+Wyszukiwanie po nazwie korzysta z osobnego serwera:
+
+```
+GET https://search.openfoodfacts.org/search?q={nazwa}&langs=pl
+```
+
 Z odpowiedzi wykorzystywane są m.in. pola `product_name`, `brands` i `nutriments` (`energy-kcal_100g`, `proteins_100g`, `fat_100g`, `carbohydrates_100g`). Pobrany produkt zapisuje się w lokalnej bazie, żeby przy kolejnym użyciu nie trzeba było łączyć się z internetem.
 
 ## Model danych (Room)
