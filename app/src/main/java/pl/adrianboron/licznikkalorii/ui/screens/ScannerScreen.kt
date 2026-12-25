@@ -62,6 +62,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import pl.adrianboron.licznikkalorii.ui.components.BackButton
 import pl.adrianboron.licznikkalorii.ui.scanner.BarcodeCamera
 import pl.adrianboron.licznikkalorii.ui.scanner.ManualEntry
 import pl.adrianboron.licznikkalorii.ui.scanner.ManualProduct
@@ -72,7 +73,18 @@ import pl.adrianboron.licznikkalorii.ui.scanner.hasBackFlash
 import pl.adrianboron.licznikkalorii.ui.theme.LicznikKaloriiTheme
 
 /** Stan uprawnienia do aparatu widziany przez ekran. */
-private enum class CameraAccess { GRANTED, DENIED, BLOCKED }
+internal enum class CameraAccess { GRANTED, DENIED, BLOCKED }
+
+/**
+ * Stan po odmowie. [rationaleBefore] i [rationaleAfter] to wynik
+ * `shouldShowRequestPermissionRationale` przed pytaniem i po nim.
+ *
+ * Zamknięcie pytania bez odpowiedzi wygląda dla aplikacji tak samo jak trwała
+ * blokada, dlatego po pytaniu zadanym automatycznie dajemy jeszcze przycisk
+ * „Zezwól”. Ustawienia pokazujemy, gdy i on nic nie da ([askedByButton]).
+ */
+internal fun accessAfterDenial(rationaleBefore: Boolean, rationaleAfter: Boolean, askedByButton: Boolean): CameraAccess =
+    if (!rationaleAfter && (rationaleBefore || askedByButton)) CameraAccess.BLOCKED else CameraAccess.DENIED
 
 /**
  * 3. Skaner kodu kreskowego. Po odczytaniu kodu wywołuje [onProductFound];
@@ -92,20 +104,24 @@ fun ScannerScreen(
 
     var access by remember { mutableStateOf(if (context.hasCameraPermission()) CameraAccess.GRANTED else CameraAccess.DENIED) }
     var asked by rememberSaveable { mutableStateOf(false) }
+    var rationaleBefore by rememberSaveable { mutableStateOf(false) }
+    var askedByButton by rememberSaveable { mutableStateOf(false) }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        access = when {
-            granted -> CameraAccess.GRANTED
-            // Po ponownej odmowie system nie pokaże już pytania: zostają ustawienia.
-            context.findActivity()?.let {
-                ActivityCompat.shouldShowRequestPermissionRationale(it, Manifest.permission.CAMERA)
-            } == false -> CameraAccess.BLOCKED
-            else -> CameraAccess.DENIED
+        access = if (granted) {
+            CameraAccess.GRANTED
+        } else {
+            accessAfterDenial(rationaleBefore, context.shouldExplainCamera(), askedByButton)
         }
+    }
+    fun askForCamera(byButton: Boolean) {
+        rationaleBefore = context.shouldExplainCamera()
+        askedByButton = byButton
+        permissionLauncher.launch(Manifest.permission.CAMERA)
     }
     LaunchedEffect(Unit) {
         if (access != CameraAccess.GRANTED && !asked) {
             asked = true
-            permissionLauncher.launch(Manifest.permission.CAMERA)
+            askForCamera(byButton = false)
         }
     }
     // Uprawnienie mogło zostać nadane w ustawieniach systemu.
@@ -130,7 +146,7 @@ fun ScannerScreen(
                 CameraAccess.DENIED -> NoCameraMessage(
                     text = "Aby skanować kody, aplikacja potrzebuje dostępu do aparatu.",
                     button = "Zezwól na aparat",
-                    onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) },
+                    onClick = { askForCamera(byButton = true) },
                 )
                 CameraAccess.BLOCKED -> NoCameraMessage(
                     text = "Dostęp do aparatu jest wyłączony. Włącz go w ustawieniach albo wpisz kod ręcznie.",
@@ -317,6 +333,9 @@ private val ScanLine = Color(0xFFFF6B6B)
 
 private fun Context.hasCameraPermission(): Boolean =
     ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+
+private fun Context.shouldExplainCamera(): Boolean =
+    findActivity()?.let { ActivityCompat.shouldShowRequestPermissionRationale(it, Manifest.permission.CAMERA) } == true
 
 private fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
