@@ -39,6 +39,7 @@ data class DiaryUiState(
     /** Otwarte okno edycji wpisu. */
     val edit: EntryEdit? = null,
 ) {
+    val isToday: Boolean get() = date == today
     val title: String get() = DiaryFormat.dateTitle(date, today)
     val macroGoals: MacroGoals? get() = goalKcal?.let(MacroGoals::forGoal)
     val eatenKcal: Double get() = day.total.kcal
@@ -72,17 +73,19 @@ class DiaryViewModel(
     profiles: ProfileRepository,
     private val clock: () -> LocalDate = LocalDate::now,
 ) : ViewModel() {
-    private val selectedDate = MutableStateFlow(clock())
+    private val today = MutableStateFlow(clock())
+    private val selectedDate = MutableStateFlow(today.value)
     private val edit = MutableStateFlow<EntryEdit?>(null)
 
     val state: StateFlow<DiaryUiState> = combine(
         selectedDate.flatMapLatest { diary.observeDay(it) },
         profiles.profile,
         edit,
-    ) { day, profile, edit ->
+        today,
+    ) { day, profile, edit, today ->
         DiaryUiState(
             date = day.date,
-            today = clock(),
+            today = today,
             day = day,
             goalKcal = profile?.dailyGoalKcal,
             isLoading = false,
@@ -91,7 +94,7 @@ class DiaryViewModel(
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = DiaryUiState(date = selectedDate.value, today = clock()),
+        initialValue = DiaryUiState(date = selectedDate.value, today = today.value),
     )
 
     private val _messages = Channel<DiaryMessage>(Channel.BUFFERED)
@@ -100,7 +103,25 @@ class DiaryViewModel(
     fun previousDay() = selectedDate.update { it.minusDays(1) }
     fun nextDay() = selectedDate.update { it.plusDays(1) }
     fun selectDate(date: LocalDate) = selectedDate.update { date }
-    fun goToToday() = selectedDate.update { clock() }
+
+    /** „Wróć do dzisiaj”, widoczne przy innym dniu. */
+    fun goToToday() {
+        refreshToday()
+        selectedDate.value = today.value
+    }
+
+    /**
+     * Sprawdza, czy zaczął się nowy dzień (np. aplikacja została na noc w tle).
+     * Dziennik otwarty na dzisiaj przechodzi wtedy na nowy dzień, żeby jedzenie
+     * nie trafiało do wczoraj; inny dzień, wybrany przez użytkownika, zostaje.
+     */
+    fun refreshToday() {
+        val now = clock()
+        val previous = today.value
+        if (now == previous) return
+        today.value = now
+        selectedDate.update { if (it == previous) now else it }
+    }
 
     /** Pokazuje „Dodano” z możliwością cofnięcia (usuwa ten wpis). */
     fun showAdded(added: AddedEntry) {

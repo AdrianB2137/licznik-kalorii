@@ -4,6 +4,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -21,6 +22,8 @@ import pl.adrianboron.licznikkalorii.ui.addproduct.NewProductForm
 import pl.adrianboron.licznikkalorii.ui.scanner.ManualProduct
 import pl.adrianboron.licznikkalorii.ui.scanner.ScannerProblem
 import pl.adrianboron.licznikkalorii.ui.scanner.ScannerViewModel
+import pl.adrianboron.licznikkalorii.ui.screens.CameraAccess
+import pl.adrianboron.licznikkalorii.ui.screens.accessAfterDenial
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ScannerTest {
@@ -63,6 +66,28 @@ class ScannerTest {
         assertEquals(1, lookups.size)
         response.complete(BarcodeResult.Found(1, downloaded = true))
         assertFalse(vm.state.value.isLoading)
+    }
+
+    @Test
+    fun `code seen again after product is found opens it only once`() = runTest {
+        val vm = viewModel()
+        val opened = mutableListOf<Long>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.found.collect { opened += it } }
+
+        repeat(3) { vm.onScanned("5900820000011") }
+
+        assertEquals(listOf(7L), opened)
+        assertEquals(1, lookups.size)
+    }
+
+    @Test
+    fun `closing the first permission question does not look like a permanent block`() {
+        // Zamknięte bez odpowiedzi (albo zablokowane już wcześniej): jest jeszcze przycisk „Zezwól”.
+        assertEquals(CameraAccess.DENIED, accessAfterDenial(rationaleBefore = false, rationaleAfter = false, askedByButton = false))
+        assertEquals(CameraAccess.BLOCKED, accessAfterDenial(rationaleBefore = false, rationaleAfter = false, askedByButton = true))
+        // Pierwsza i druga prawdziwa odmowa.
+        assertEquals(CameraAccess.DENIED, accessAfterDenial(rationaleBefore = false, rationaleAfter = true, askedByButton = false))
+        assertEquals(CameraAccess.BLOCKED, accessAfterDenial(rationaleBefore = true, rationaleAfter = false, askedByButton = false))
     }
 
     @Test

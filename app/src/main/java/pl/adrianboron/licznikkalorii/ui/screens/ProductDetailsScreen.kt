@@ -51,6 +51,7 @@ import kotlin.math.roundToInt
 import pl.adrianboron.licznikkalorii.data.local.entity.Product
 import pl.adrianboron.licznikkalorii.domain.MealType
 import pl.adrianboron.licznikkalorii.domain.Nutrition
+import pl.adrianboron.licznikkalorii.ui.components.BackButton
 import pl.adrianboron.licznikkalorii.ui.details.AddedToDiary
 import pl.adrianboron.licznikkalorii.ui.details.PortionForm
 import pl.adrianboron.licznikkalorii.ui.details.ProductDetailsUiState

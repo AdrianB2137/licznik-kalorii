@@ -22,6 +22,7 @@ import org.junit.Test
 import pl.adrianboron.licznikkalorii.data.remote.OffProductMapper
 import pl.adrianboron.licznikkalorii.data.remote.OffSearchResponse
 import pl.adrianboron.licznikkalorii.data.remote.OpenFoodFactsApi
+import pl.adrianboron.licznikkalorii.data.remote.OpenFoodFactsSearchApi
 import pl.adrianboron.licznikkalorii.data.repository.DiaryRepository
 import pl.adrianboron.licznikkalorii.data.repository.MealRepository
 import pl.adrianboron.licznikkalorii.data.repository.OnlineSearchRepository
@@ -43,7 +44,7 @@ class OnlineSearchTest {
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         server = MockWebServer().apply { start() }
-        repository = OnlineSearchRepository(products, OpenFoodFactsApi.create(server.url("/").toString()))
+        repository = OnlineSearchRepository(products, OpenFoodFactsSearchApi.create(server.url("/").toString()))
     }
 
     @After
@@ -53,11 +54,11 @@ class OnlineSearchTest {
     }
 
     private val twoYogurts = """
-        {"count":4,"page":1,"products":[
-          {"code":"5900512350080","product_name":"Jogurt grecki","brands":"Mlekovita, SM",
+        {"count":4,"page":1,"hits":[
+          {"code":"5900512350080","product_name":"Jogurt grecki","brands":["xx:mlekovita","xx:SM"],
            "nutriments":{"energy-kcal_100g":80.7,"proteins_100g":"3.5","fat_100g":6,"carbohydrates_100g":4}},
           {"code":"5900512350080","product_name":"Jogurt grecki (duplikat)","nutriments":{"energy-kcal_100g":80}},
-          {"code":"4056489745518","product_name_pl":"Jogurt naturalny","product_name":"Natural yogurt","brands":"Lidl",
+          {"code":"4056489745518","product_name_pl":"Jogurt naturalny","product_name":"Natural yogurt","brands":["xx:Lidl"],
            "nutriments":{"energy-kj_100g":280.3}},
           {"code":"1111111111111","product_name":"Jogurt bez kalorii","nutriments":{}},
           {"product_name":"Jogurt bez kodu","nutriments":{"energy-kcal_100g":60}},
@@ -81,7 +82,7 @@ class OnlineSearchTest {
 
     @Test
     fun `empty search response maps to empty list`() {
-        assertEquals(emptyList<Any>(), OffProductMapper.mapSearch(json.decodeFromString(OffSearchResponse.serializer(), """{"count":0,"products":[]}""")))
+        assertEquals(emptyList<Any>(), OffProductMapper.mapSearch(json.decodeFromString(OffSearchResponse.serializer(), """{"count":0,"hits":[]}""")))
     }
 
     // --- Repozytorium ---
@@ -95,12 +96,21 @@ class OnlineSearchTest {
         assertEquals(2, result.products.size)
         val request = server.takeRequest()
         val url = request.requestUrl!!
-        assertEquals("/cgi/search.pl", url.encodedPath)
-        assertEquals("jogurt naturalny", url.queryParameter("search_terms"))
-        assertEquals("1", url.queryParameter("json"))
-        assertEquals("pl", url.queryParameter("cc"))
+        assertEquals("/search", url.encodedPath)
+        assertEquals("jogurt naturalny", url.queryParameter("q"))
+        assertEquals("pl", url.queryParameter("langs"))
         assertEquals(OpenFoodFactsApi.USER_AGENT, request.getHeader("User-Agent"))
         assertEquals(0, productDao.products.size) // nic nie zapisujemy przed wyborem
+    }
+
+    @Test
+    fun `special characters do not reach the search syntax`() = runTest {
+        assertEquals("ser żółty x", OnlineSearchRepository.searchTerms(" ser (żółty: \"x "))
+        assertEquals("mleko 3 2", OnlineSearchRepository.searchTerms("mleko 3,2%"))
+        assertEquals("sok not a", OnlineSearchRepository.searchTerms("sok NOT a*"))
+
+        assertEquals(OnlineSearchResult.Found(emptyList()), repository.search("(:"))
+        assertEquals(0, server.requestCount)
     }
 
     @Test
@@ -158,10 +168,10 @@ class OnlineSearchTest {
         // Prawdziwe zapytanie HTTP idzie poza wirtualnym czasem testu.
         waitFor { vm.state.value.online is OnlineState.Results }
         assertEquals(1, server.requestCount)
-        assertEquals("jo", server.takeRequest().requestUrl!!.queryParameter("search_terms"))
+        assertEquals("jo", server.takeRequest().requestUrl!!.queryParameter("q"))
 
         // Kolejne litery: jedno zapytanie dopiero po przerwie w pisaniu.
-        server.enqueue(MockResponse().setBody("""{"count":0,"products":[]}"""))
+        server.enqueue(MockResponse().setBody("""{"count":0,"hits":[]}"""))
         vm.onQueryChange("jog")
         vm.onQueryChange("jogu")
         vm.onQueryChange("jogurt")
@@ -173,7 +183,7 @@ class OnlineSearchTest {
         runCurrent()
         waitFor { vm.state.value.online == OnlineState.Results(emptyList()) }
         assertEquals(2, server.requestCount)
-        assertEquals("jogurt", server.takeRequest().requestUrl!!.queryParameter("search_terms"))
+        assertEquals("jogurt", server.takeRequest().requestUrl!!.queryParameter("q"))
 
         // Wyczyszczenie pola wyłącza szukanie online.
         vm.onQueryChange("")

@@ -37,9 +37,11 @@ data class ScannerUiState(
     val isLoading: Boolean = false,
     val problem: ScannerProblem? = null,
     val manualEntry: ManualEntry? = null,
+    /** Produkt znaleziony: ekran właśnie się zamyka i nie przyjmuje kolejnych kodów. */
+    val isFinished: Boolean = false,
 ) {
-    /** Aparat ignoruje kody, gdy trwa pobieranie albo otwarte jest okno. */
-    val acceptsScans: Boolean get() = !isLoading && problem == null && manualEntry == null
+    /** Aparat ignoruje kody, gdy trwa pobieranie, otwarte jest okno albo produkt już znaleziono. */
+    val acceptsScans: Boolean get() = !isLoading && !isFinished && problem == null && manualEntry == null
 }
 
 /** Dane do formularza nowego produktu, gdy produktu nie ma w Open Food Facts. */
@@ -105,11 +107,13 @@ class ScannerViewModel(private val lookup: suspend (String) -> BarcodeResult) : 
     }
 
     private fun search(barcode: String) {
-        if (_state.value.isLoading) return
+        if (_state.value.isLoading || _state.value.isFinished) return
         _state.update { it.copy(isLoading = true) }
         viewModelScope.launch {
             val problem = when (val result = lookup(barcode)) {
                 is BarcodeResult.Found -> {
+                    // Aparat działa jeszcze w czasie animacji przejścia i widzi ten sam kod.
+                    _state.update { it.copy(isFinished = true) }
                     _found.send(result.productId)
                     null
                 }

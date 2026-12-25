@@ -6,7 +6,7 @@ import kotlinx.coroutines.delay
 import kotlinx.serialization.SerializationException
 import pl.adrianboron.licznikkalorii.data.local.entity.Product
 import pl.adrianboron.licznikkalorii.data.remote.OffProductMapper
-import pl.adrianboron.licznikkalorii.data.remote.OpenFoodFactsApi
+import pl.adrianboron.licznikkalorii.data.remote.OpenFoodFactsSearchApi
 
 /** Wynik wyszukiwania po nazwie w Open Food Facts. */
 sealed interface OnlineSearchResult {
@@ -22,13 +22,15 @@ sealed interface OnlineSearchResult {
  */
 class OnlineSearchRepository(
     private val products: ProductRepository,
-    private val api: OpenFoodFactsApi,
+    private val api: OpenFoodFactsSearchApi,
 ) {
     suspend fun search(query: String): OnlineSearchResult {
+        val terms = searchTerms(query)
+        if (terms.isEmpty()) return OnlineSearchResult.Found(emptyList())
         var attempt = 1
         while (true) {
             val response = try {
-                api.search(query.trim())
+                api.search(terms)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: IOException) {
@@ -57,9 +59,17 @@ class OnlineSearchRepository(
      */
     suspend fun save(product: Product): Long = products.save(product)
 
-    private companion object {
-        val BUSY_CODES = 502..504
-        const val MAX_ATTEMPTS = 2
-        const val RETRY_DELAY_MS = 1_000L
+    companion object {
+        private val NOT_WORD = Regex("[^\\p{L}\\p{N}]+")
+
+        /**
+         * Same słowa, małymi literami. Znaki takie jak `:`, `(` czy `"` oraz AND, OR
+         * i NOT mają w wyszukiwarce specjalne znaczenie i mogłyby skończyć się błędem 400.
+         */
+        fun searchTerms(query: String): String = query.replace(NOT_WORD, " ").trim().lowercase()
+
+        private val BUSY_CODES = 502..504
+        private const val MAX_ATTEMPTS = 2
+        private const val RETRY_DELAY_MS = 1_000L
     }
 }
