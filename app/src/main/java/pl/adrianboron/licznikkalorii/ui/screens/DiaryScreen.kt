@@ -68,11 +68,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import java.time.LocalDate
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 import pl.adrianboron.licznikkalorii.data.local.entity.DiaryEntry
 import pl.adrianboron.licznikkalorii.data.local.entity.Product
 import pl.adrianboron.licznikkalorii.data.repository.DiaryDay
@@ -87,6 +91,9 @@ import pl.adrianboron.licznikkalorii.ui.theme.LicznikKaloriiTheme
 
 private const val MILLIS_PER_DAY = 24 * 60 * 60 * 1000L
 
+/** Co ile otwarty dziennik sprawdza, czy zaczął się nowy dzień. */
+private const val TODAY_CHECK_MS = 30_000L
+
 /** 1. Dziennik (ekran główny). */
 @Composable
 fun DiaryScreen(
@@ -98,6 +105,17 @@ fun DiaryScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+
+    // Od razu po powrocie do aplikacji, a potem co jakiś czas, gdy ekran jest otwarty o północy.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(viewModel, lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                viewModel.refreshToday()
+                delay(TODAY_CHECK_MS)
+            }
+        }
+    }
 
     LaunchedEffect(addedEntry) {
         if (addedEntry != null) {
@@ -123,6 +141,7 @@ fun DiaryScreen(
         onPreviousDay = viewModel::previousDay,
         onNextDay = viewModel::nextDay,
         onSelectDate = viewModel::selectDate,
+        onTodayClick = viewModel::goToToday,
         onDelete = viewModel::delete,
         onEntryClick = viewModel::startEdit,
         onCopyFromPreviousDay = viewModel::copyFromPreviousDay,
@@ -157,28 +176,35 @@ internal fun DiaryContent(
     onAddClick: () -> Unit,
     onSetGoalClick: () -> Unit,
     onCopyFromPreviousDay: (MealType) -> Unit = {},
+    onTodayClick: () -> Unit = {},
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     var showDatePicker by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
-            CenterAlignedTopAppBar(
-                title = { Text(state.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                navigationIcon = {
-                    IconButton(onClick = onPreviousDay) {
-                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Poprzedni dzień")
-                    }
-                },
-                actions = {
-                    IconButton(onClick = onNextDay) {
-                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Następny dzień")
-                    }
-                    IconButton(onClick = { showDatePicker = true }) {
-                        Icon(Icons.Outlined.CalendarMonth, contentDescription = "Wybierz dzień")
-                    }
-                },
-            )
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                CenterAlignedTopAppBar(
+                    title = { Text(state.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    navigationIcon = {
+                        IconButton(onClick = onPreviousDay) {
+                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Poprzedni dzień")
+                        }
+                    },
+                    actions = {
+                        IconButton(onClick = onNextDay) {
+                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Następny dzień")
+                        }
+                        IconButton(onClick = { showDatePicker = true }) {
+                            Icon(Icons.Outlined.CalendarMonth, contentDescription = "Wybierz dzień")
+                        }
+                    },
+                )
+                // Poza listą, żeby był widoczny niezależnie od jej przewinięcia.
+                if (!state.isToday) {
+                    TextButton(onClick = onTodayClick) { Text("Wróć do dzisiaj") }
+                }
+            }
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(
